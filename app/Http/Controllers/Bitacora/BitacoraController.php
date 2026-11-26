@@ -9,6 +9,8 @@ use App\Models\Baja\Baja;
 use App\Models\Equipo\Equipo;
 use App\Models\Estado\Estado;
 use App\Models\Traslado\Traslado;
+use App\Models\Venta\Venta;
+use App\Support\Permisos;
 
 /**
  * Bitácora de equipos.
@@ -31,17 +33,19 @@ class BitacoraController extends Controller
     // Listado de equipos con su situación actual
     public function index()
     {
-        $equipos = Equipo::with(['tipoEquipo', 'marca', 'modelo', 'estado'])
+        $equipos = Equipo::select(Equipo::columnasSinImagen())->with(['tipoEquipo', 'marca', 'modelo', 'estado'])
             ->orderBy('codigo_contable')
             ->get();
 
         $traslados = Traslado::with($this->relacionesTraslado())->get()->groupBy('equipo_id_equipo');
         $bajas = Baja::with($this->relacionesBaja())->get()->groupBy('equipo_id_equipo');
+        $ventas = Venta::with($this->relacionesVenta())->get()->groupBy('equipo_id_equipo');
 
-        $filas = $equipos->map(function (Equipo $equipo) use ($traslados, $bajas) {
+        $filas = $equipos->map(function (Equipo $equipo) use ($traslados, $bajas, $ventas) {
             $movimientos = $this->movimientos(
                 $traslados->get($equipo->id_equipo, collect()),
-                $bajas->get($equipo->id_equipo, collect())
+                $bajas->get($equipo->id_equipo, collect()),
+                $ventas->get($equipo->id_equipo, collect())
             );
 
             return [
@@ -62,7 +66,9 @@ class BitacoraController extends Controller
         $traslados = Traslado::with($this->relacionesTraslado())->where('equipo_id_equipo', $equipo->id_equipo)->get();
         $bajas = Baja::with($this->relacionesBaja())->where('equipo_id_equipo', $equipo->id_equipo)->get();
 
-        $movimientos = $this->movimientos($traslados, $bajas);
+        $ventas = Venta::with($this->relacionesVenta())->where('equipo_id_equipo', $equipo->id_equipo)->get();
+
+        $movimientos = $this->movimientos($traslados, $bajas, $ventas);
         $situacion = $this->situacion($equipo, $movimientos);
 
         return view('bitacora.show', compact('equipo', 'movimientos', 'situacion'));
@@ -71,6 +77,11 @@ class BitacoraController extends Controller
     private function relacionesTraslado(): array
     {
         return ['empleado.puesto', 'empleado.afiliado', 'tecnico', 'tecnicoDevolucion'];
+    }
+
+    private function relacionesVenta(): array
+    {
+        return ['comprador.puesto', 'comprador.afiliado', 'tecnico'];
     }
 
     private function relacionesBaja(): array
@@ -82,7 +93,7 @@ class BitacoraController extends Controller
      * Une traslados, devoluciones y bajas en una sola lista, del más reciente al más antiguo.
      * Cada movimiento es un arreglo con: tipo, fecha, empleado, tecnico, titulo, detalle, url.
      */
-    private function movimientos(Collection $traslados, Collection $bajas): Collection
+    private function movimientos(Collection $traslados, Collection $bajas, ?Collection $ventas = null): Collection
     {
         $lista = collect();
 
@@ -105,7 +116,8 @@ class BitacoraController extends Controller
 
             // Si el equipo se le quitó al empleado, la devolución es un movimiento aparte.
             // Su título dice la causa: baja del empleado, reasignación o devolución normal.
-            if (!$t->vigente) {
+            // Si el equipo se vendió, el movimiento de venta ya cuenta ese cierre del traslado
+            if (!$t->vigente && $t->causa_devolucion !== Traslado::CAUSA_VENTA) {
                 [$titulo, $badge, $icono] = match ($t->causa_devolucion) {
                     Traslado::CAUSA_BAJA_EMPLEADO => ['Baja del empleado', 'bg-dark', 'bi-person-x'],
                     Traslado::CAUSA_REASIGNACION  => ['Reasignación', 'bg-info text-dark', 'bi-arrow-repeat'],
@@ -148,6 +160,24 @@ class BitacoraController extends Controller
             ]);
         }
 
+        foreach (($ventas ?? collect()) as $v) {
+            $lista->push([
+                'tipo'     => 'venta',
+                'id'       => $v->id_venta,
+                'fecha'    => $v->fecha_venta,
+                'vigente'  => false,
+                'clave'    => $this->clave($v->fecha_venta, self::ID_BAJA_AL_FINAL, self::FASE_BAJA),
+                'empleado' => $v->comprador,
+                'tecnico'  => $v->tecnico,
+                'titulo'   => 'Venta del equipo',
+                'badge'    => 'bg-success',
+                'icono'    => 'bi-cash-coin',
+                'rol'      => 'Compró el equipo',
+                'detalle'  => 'Precio de venta: Q ' . number_format((float) $v->precio_venta, 2) . ($v->observaciones ? ' — ' . $v->observaciones : ''),
+                'url'      => Permisos::puede('ventas.ver') ? route('ventas.index') : null,
+            ]);
+        }
+
         // Más reciente primero
         return $lista->sortByDesc('clave')->values();
     }
@@ -174,6 +204,19 @@ class BitacoraController extends Controller
         $ultimoTraslado = $movimientos->firstWhere('tipo', 'traslado');
         $ultimaDevolucion = $movimientos->firstWhere('tipo', 'devolucion');
         $ultimaBaja = $movimientos->firstWhere('tipo', 'baja');
+        $venta = $movimientos->firstWhere('tipo', 'venta');
+
+        // Vendido al empleado que lo usaba: ya no es de la fundación
+        if ($venta) {
+            return [
+                'tipo'     => 'vendido',
+                'titulo'   => 'Comprador',
+                'estado'   => 'Vendido',
+                'empleado' => $venta['empleado'],
+                'desde'    => $ultimoTraslado['fecha'] ?? null,
+                'hasta'    => $venta['fecha'],
+            ];
+        }
 
         if (Estado::esBaja($equipo->estado_id_estado)) {
             // Último usuario: quien tenía el equipo según su último traslado; si no hay, el de la baja

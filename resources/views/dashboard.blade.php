@@ -51,8 +51,19 @@
     </div>
     @endpuede
 @endif
+@if($equiposPorRegistrar > 0)
+    @puede('lotes.ver')
+    <div class="alert alert-warning d-flex align-items-center justify-content-between py-2">
+        <div>
+            <i class="bi bi-boxes me-2"></i>
+            Faltan registrar <strong>{{ $equiposPorRegistrar }}</strong> {{ $equiposPorRegistrar === 1 ? 'equipo' : 'equipos' }} de <strong>{{ $lotesPendientes }}</strong> {{ $lotesPendientes === 1 ? 'lote' : 'lotes' }} que ya {{ $lotesPendientes === 1 ? 'ingresó' : 'ingresaron' }}.
+        </div>
+        <a href="{{ route('lotes.index') }}" class="btn btn-sm btn-outline-dark">Ver lotes</a>
+    </div>
+    @endpuede
+@endif
 @if($porReemplazar > 0)
-    <div class="alert alert-info d-flex align-items-center justify-content-between py-2">
+    <div class="alert alert-info  d-flex align-items-center justify-content-between py-2">
         <div>
             <i class="bi bi-arrow-repeat me-2"></i>
             <strong>{{ $porReemplazar }}</strong> {{ $porReemplazar === 1 ? 'equipo cumplió' : 'equipos cumplieron' }} {{ $anosReemplazo }} años desde su compra y ya se {{ $porReemplazar === 1 ? 'puede' : 'pueden' }} reemplazar.
@@ -105,6 +116,7 @@
                 <div>
                     <span class="text-muted small d-block">Equipos dados de baja</span>
                     <h3 class="fw-bold mb-0">{{ $equiposBaja }}</h3>
+                    @if($equiposVendidos > 0)<span class="text-muted small">+ {{ $equiposVendidos }} {{ $equiposVendidos === 1 ? 'vendido' : 'vendidos' }}</span>@endif
                 </div>
             </div>
         </div>

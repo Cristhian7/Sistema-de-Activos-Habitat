@@ -6,24 +6,22 @@ use App\Models\Baja\Baja;
 use App\Models\Empleado\Empleado;
 use App\Models\Estado\Estado;
 use App\Models\Notificacion\Notificacion;
-use App\Models\Rol\Rol;
 use App\Models\Traslado\Traslado;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Avisos de "documento firmado subido" para que se revise el traslado o la baja.
- * Quién los recibe se define en config/permisos.php (clave "notificar", por rol).
+ * Los reciben los roles con el permiso "notificaciones.recibir" (se asigna en la pantalla Roles).
  */
 class Notificaciones
 {
-    // ¿El usuario con sesión es de un rol que recibe notificaciones?
+    // ¿El usuario con sesión es de un rol que recibe notificaciones? (permiso "notificaciones.recibir")
     public static function recibe(): bool
     {
-        $rol = Permisos::rol();
-
-        return $rol !== null && in_array($rol, config('permisos.notificar', []), true);
+        return Permisos::puede('notificaciones.recibir');
     }
 
     // Id del empleado del usuario con sesión
@@ -34,18 +32,15 @@ class Notificaciones
         return $id ? (int) $id : null;
     }
 
-    // Empleados activos con un rol que recibe notificaciones
+    // Empleados activos con un rol que tiene el permiso "notificaciones.recibir"
     public static function destinatarios(): Collection
     {
-        $roles = Rol::all()
-            ->filter(fn ($r) => in_array(Str::lower(Str::ascii(trim($r->nombre_rol))), config('permisos.notificar', []), true))
-            ->pluck('id_rol');
+        $roles = DB::table('rol_permiso')->where('permiso', 'notificaciones.recibir')->pluck('rol_id_rol');
 
         return Empleado::whereIn('rol_id_rol', $roles)
             ->where('estado_id_estado', Estado::idActivo())
             ->pluck('id_empleado');
     }
-
     /**
      * Avisa que se subió (o se reemplazó) el documento firmado de un traslado o de una baja.
      * Si el destinatario ya tenía ese aviso sin revisar, se actualiza en vez de duplicarlo.

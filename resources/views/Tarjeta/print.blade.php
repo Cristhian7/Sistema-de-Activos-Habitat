@@ -131,6 +131,16 @@
 
         .clausula { font-size: 12px; color: #374151; margin-top: 14px; line-height: 1.5; }
 
+        /* Fotografías de los equipos y traslado firmado */
+        .galeria { display: flex; flex-wrap: wrap; gap: 10px; }
+        .ficha { flex: 1 1 calc(50% - 10px); max-width: calc(50% - 5px); border: 1px solid #000; padding: 6px 8px; page-break-inside: avoid; }
+        .ficha-titulo { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+        .ficha-fotos { display: flex; gap: 6px; align-items: center; min-height: 70px; }
+        .ficha-fotos img { max-width: 48%; max-height: 110px; object-fit: contain; border: 1px solid #9ca3af; }
+        .ficha-fotos .sin-foto { font-size: 11px; color: #6b7280; }
+        .ficha-firmado { font-size: 11px; margin-top: 4px; }
+        .ficha-firmado .pendiente { color: #b45309; }
+
         /* Firmas (siempre al pie de la hoja) */
         .firmas {
             display: flex;
@@ -180,6 +190,7 @@
     <div class="barra-acciones">
         <button class="btn btn-print" onclick="window.print()">Imprimir</button>
         <a class="btn btn-back" href="{{ route('tarjetas.show', $empleado->id_empleado) }}" onclick="if (window.opener && !window.opener.closed) { window.opener.focus(); window.close(); var h = this.href; setTimeout(function () { window.location.href = h; }, 300); return false; }">Volver</a>
+        @include('partials.firma-aviso', ['empleado' => $tecnico ?? null])
     </div>
 
     @php
@@ -276,6 +287,39 @@
                 </table>
 
                 <p class="clausula">El colaborador es responsable del uso y cuidado de los equipos listados y deberá devolverlos cuando se le solicite.</p>
+
+                <!-- Fotografías de los equipos y estado del traslado firmado -->
+                <div class="subtitulo">Fotografías y traslado firmado</div>
+                <div class="galeria">
+                    @foreach($aCargo as $i => $traslado)
+                        @php
+                            $equipo = $traslado->equipo;
+                            $extDoc = $traslado->tiene_documento ? strtolower(pathinfo($traslado->documento_firmado, PATHINFO_EXTENSION)) : null;
+                        @endphp
+                        <div class="ficha">
+                            <div class="ficha-titulo">{{ $i + 1 }}. {{ $equipo->codigo_contable }} · {{ $equipo->tipoEquipo->nombre_tipo ?? 'Equipo' }}</div>
+                            <div class="ficha-fotos">
+                                @if($equipo->tiene_foto)
+                                    <img src="{{ route('equipos.imagen', [$equipo->id_equipo, 'equipo']) }}" alt="Fotografía de {{ $equipo->codigo_contable }}">
+                                @endif
+                                @if($equipo->tiene_foto_codigo)
+                                    <img src="{{ route('equipos.imagen', [$equipo->id_equipo, 'codigo']) }}" alt="Código contable de {{ $equipo->codigo_contable }}">
+                                @endif
+                                @unless($equipo->tiene_foto || $equipo->tiene_foto_codigo)
+                                    <span class="sin-foto">Sin fotografía registrada</span>
+                                @endunless
+                            </div>
+                            <div class="ficha-firmado">
+                                @if($traslado->tiene_documento)
+                                    Traslado firmado: <strong>cargado</strong>
+                                    ({{ $extDoc === 'pdf' ? 'PDF' : 'imagen' }}, {{ $traslado->documento_fecha ? \Carbon\Carbon::parse($traslado->documento_fecha)->format('d/m/Y') : 'sin fecha' }})
+                                @else
+                                    Traslado firmado: <strong class="pendiente">pendiente</strong>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             @endif
         </div>
 
@@ -290,7 +334,7 @@
                 </div>
             </div>
             <div class="firma">
-                <div class="linea"></div>
+                <div class="linea" style="position:relative;">@include('partials.firma-imagen', ['empleado' => $tecnico ?? null])</div>
                 <div class="dato">
                     {{ $nombreTecnico ?: 'Técnico' }}<br>
                     {{ $afiliadoTecnico ?: '—' }}<br>

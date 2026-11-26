@@ -82,6 +82,8 @@
                                     <th class="py-3">Service Tag</th>
                                     <th class="py-3">Entregado el</th>
                                     <th class="py-3">Valor en Libros</th>
+                                    <th class="py-3">Fotografías</th>
+                                    <th class="py-3">Traslado firmado</th>
                                     <th class="py-3 text-end pe-4">Traslado</th>
                                 </tr>
                             </thead>
@@ -96,6 +98,51 @@
                                         <td>{{ $equipo->st ?? 'N/A' }}</td>
                                         <td>{{ \Carbon\Carbon::parse($traslado->fecha_envio)->format('d/m/Y') }}</td>
                                         <td>{{ $equipo->valor_libros !== null ? 'Q ' . number_format((float) $equipo->valor_libros, 2) : 'N/A' }}</td>
+                                        <td>
+                                            {{-- Fotografías del equipo: se abren en grande al hacer clic --}}
+                                            <div class="d-flex gap-2">
+                                                @if($equipo->tiene_foto)
+                                                    <a href="{{ route('equipos.imagen', [$equipo->id_equipo, 'equipo']) }}" target="_blank" title="Fotografía del equipo">
+                                                        <img src="{{ route('equipos.imagen', [$equipo->id_equipo, 'equipo']) }}" alt="Fotografía de {{ $equipo->codigo_contable }}" loading="lazy"
+                                                             class="rounded border bg-light" style="width: 84px; height: 62px; object-fit: cover;">
+                                                    </a>
+                                                @endif
+                                                @if($equipo->tiene_foto_codigo)
+                                                    <a href="{{ route('equipos.imagen', [$equipo->id_equipo, 'codigo']) }}" target="_blank" title="Fotografía del código contable">
+                                                        <img src="{{ route('equipos.imagen', [$equipo->id_equipo, 'codigo']) }}" alt="Código contable de {{ $equipo->codigo_contable }}" loading="lazy"
+                                                             class="rounded border bg-light" style="width: 84px; height: 62px; object-fit: cover;">
+                                                    </a>
+                                                @endif
+                                                @unless($equipo->tiene_foto || $equipo->tiene_foto_codigo)
+                                                    <span class="badge bg-secondary">Sin fotografía</span>
+                                                @endunless
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {{-- Documento del traslado firmado (resguardo): imagen en miniatura o enlace al PDF --}}
+                                            @if($traslado->tiene_documento)
+                                                @php
+                                                    $extDoc = strtolower(pathinfo($traslado->documento_firmado, PATHINFO_EXTENSION));
+                                                    $urlDoc = route('traslados.documento.ver', $traslado->id_traslado);
+                                                @endphp
+                                                @puede('traslados.ver')
+                                                    @if($extDoc === 'pdf')
+                                                        <a href="{{ $urlDoc }}" target="_blank" class="btn btn-outline-danger btn-sm" title="{{ $traslado->documento_nombre }}">
+                                                            <i class="bi bi-file-earmark-pdf me-1"></i>Ver PDF
+                                                        </a>
+                                                    @else
+                                                        <a href="{{ $urlDoc }}" target="_blank" title="{{ $traslado->documento_nombre }}">
+                                                            <img src="{{ $urlDoc }}" alt="Traslado firmado de {{ $equipo->codigo_contable }}" loading="lazy"
+                                                                 class="rounded border bg-light" style="width: 84px; height: 62px; object-fit: cover;">
+                                                        </a>
+                                                    @endif
+                                                @else
+                                                    <span class="badge bg-success"><i class="bi bi-file-earmark-check me-1"></i>Cargado</span>
+                                                @endpuede
+                                            @else
+                                                <span class="badge bg-warning text-dark" title="Aún no se sube el traslado firmado"><i class="bi bi-exclamation-triangle me-1"></i>Pendiente</span>
+                                            @endif
+                                        </td>
                                         <td class="text-end pe-4">
                                             <a href="{{ route('traslados.show', $traslado->id_traslado) }}" class="btn btn-outline-secondary btn-sm" title="Ver el traslado">
                                                 <i class="bi bi-eye"></i>

@@ -34,6 +34,7 @@ class Equipo extends Model
         'notas_adicionales',
         'imagen_equipo',
         'imagen_codigo',
+        'lote_id_lote',
     ];
 
     /**
@@ -94,6 +95,30 @@ class Equipo extends Model
     public function getDepreciacionAttribute(): array
     {
         return static::depreciar($this->attributes['precio_compra'] ?? null, $this->attributes['fecha_compra'] ?? null);
+    }
+
+    // Columnas sin las fotografías (binarios pesados): para listas que no las muestran.
+    // Incluye indicadores para saber si el equipo tiene foto sin cargarla.
+    public static function columnasSinImagen(): array
+    {
+        return [
+            'equipo.id_equipo', 'equipo.codigo_contable', 'equipo.nombre_equipo', 'equipo.tipo_equipo_id_tipo_equipo',
+            'equipo.modelo_id_modelo', 'equipo.procesador', 'equipo.ram', 'equipo.tipo_ram', 'equipo.ssd', 'equipo.st', 'equipo.ex',
+            'equipo.fecha_compra', 'equipo.precio_compra', 'equipo.valor_libros', 'equipo.estado_id_estado', 'equipo.notas_adicionales',
+            \Illuminate\Support\Facades\DB::raw('(equipo.imagen_equipo IS NOT NULL) AS tiene_foto'),
+            \Illuminate\Support\Facades\DB::raw('(equipo.imagen_codigo IS NOT NULL) AS tiene_foto_codigo'),
+        ];
+    }
+    // Venta del equipo (si ya se vendió)
+    public function venta()
+    {
+        return $this->hasOne(\App\Models\Venta\Venta::class, 'equipo_id_equipo', 'id_equipo');
+    }
+
+    // Lote de compra al que pertenece (opcional)
+    public function lote()
+    {
+        return $this->belongsTo(\App\Models\Lote\Lote::class, 'lote_id_lote', 'id_lote');
     }
 
     // Relación con Tipo de Equipo

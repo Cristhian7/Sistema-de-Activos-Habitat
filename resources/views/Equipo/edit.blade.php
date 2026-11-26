@@ -180,6 +180,9 @@
             <div class="card border-0 shadow-sm p-4">
                 <h5 class="fw-bold text-primary mb-3"><i class="bi bi-cash-stack me-2"></i>Datos Financieros y Notas</h5>
                 <div class="row g-3">
+                    <div class="col-md-12">
+                        @include('Equipo._lote', ['lotes' => $lotes, 'equipo' => $equipo])
+                    </div>
                     <div class="col-md-4">
                         <label for="fecha_compra" class="form-label fw-semibold">Fecha de Compra</label>
                         <input type="date" class="form-control @error('fecha_compra') is-invalid @enderror" id="fecha_compra" name="fecha_compra" value="{{ old('fecha_compra', $equipo->fecha_compra) }}">

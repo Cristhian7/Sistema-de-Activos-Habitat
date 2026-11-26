@@ -155,6 +155,12 @@
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 p-1">
                             <li>
+                                <a class="dropdown-item rounded py-2" href="{{ route('firma.mostrar') }}">
+                                    <i class="bi bi-pen me-2"></i>Mi firma
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
                                 <form action="{{ route('logout') }}" method="POST">
                                     @csrf
                                     <button type="submit" class="dropdown-item text-danger rounded py-2">
@@ -218,6 +224,20 @@
                         </a>
                     </li>
                     @endpuede
+                    @puede('lotes.ver')
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('lotes.*') ? 'active' : '' }}" href="{{ route('lotes.index') }}">
+                            <i class="bi bi-boxes me-2"></i> Lotes
+                        </a>
+                    </li>
+                    @endpuede
+                    @puede('ventas.ver')
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('ventas.*') ? 'active' : '' }}" href="{{ route('ventas.index') }}">
+                            <i class="bi bi-cash-coin me-2"></i> Venta
+                        </a>
+                    </li>
+                    @endpuede
                     @puede('tarjetas.ver')
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('tarjetas.*') ? 'active' : '' }}" href="{{ route('tarjetas.index') }}">
@@ -236,10 +256,14 @@
                     @puede('reportes.ver')
                     @php $enReportes = request()->routeIs('reportes.*'); @endphp
                     <li class="nav-item">
-                        <a class="nav-link d-flex align-items-center {{ $enReportes ? 'active' : '' }}" data-bs-toggle="collapse"
-                           href="#submenuReportes" role="button" aria-expanded="{{ $enReportes ? 'true' : 'false' }}" aria-controls="submenuReportes">
+                        {{-- Al hacer clic en "Reportería" se abre la página con todos los reportes; la flecha solo muestra u oculta la lista --}}
+                        <a class="nav-link d-flex align-items-center {{ $enReportes ? 'active' : '' }}" href="{{ route('reportes.index') }}">
                             <i class="bi bi-bar-chart-line me-2"></i> Reportería
-                            <i class="bi bi-chevron-down ms-auto small"></i>
+                            <span class="ms-auto px-2 py-1" role="button" tabindex="0" data-bs-toggle="collapse" data-bs-target="#submenuReportes"
+                                  aria-expanded="{{ $enReportes ? 'true' : 'false' }}" aria-controls="submenuReportes" title="Mostrar u ocultar los reportes"
+                                  onclick="event.preventDefault();" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
+                                <i class="bi bi-chevron-down small"></i>
+                            </span>
                         </a>
                         <div class="collapse {{ $enReportes ? 'show' : '' }}" id="submenuReportes">
                             <ul class="nav flex-column submenu-reportes ms-3 mt-1 gap-1">
@@ -254,9 +278,38 @@
                         </div>
                     </li>
                     @endpuede
+                    {{-- Administración (Usuarios y Roles): solo el Administrador --}}
+                    @puede('usuarios.ver', 'roles.ver')
+                    @php $enAdmin = request()->routeIs('usuarios.*', 'roles.*'); @endphp
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center {{ $enAdmin ? 'active' : '' }}" data-bs-toggle="collapse"
+                           href="#submenuAdmin" role="button" aria-expanded="{{ $enAdmin ? 'true' : 'false' }}" aria-controls="submenuAdmin">
+                            <i class="bi bi-shield-lock me-2"></i> Administración
+                            <i class="bi bi-chevron-down ms-auto small"></i>
+                        </a>
+                        <div class="collapse {{ $enAdmin ? 'show' : '' }}" id="submenuAdmin">
+                            <ul class="nav flex-column submenu-reportes ms-3 mt-1 gap-1">
+                                @puede('usuarios.ver')
+                                <li class="nav-item">
+                                    <a class="nav-link py-2 small {{ request()->routeIs('usuarios.*') ? 'sub-active' : '' }}" href="{{ route('usuarios.index') }}">
+                                        <i class="bi bi-person-gear me-2"></i>Usuarios
+                                    </a>
+                                </li>
+                                @endpuede
+                                @puede('roles.ver')
+                                <li class="nav-item">
+                                    <a class="nav-link py-2 small {{ request()->routeIs('roles.*') ? 'sub-active' : '' }}" href="{{ route('roles.index') }}">
+                                        <i class="bi bi-shield-check me-2"></i>Roles
+                                    </a>
+                                </li>
+                                @endpuede
+                            </ul>
+                        </div>
+                    </li>
+                    @endpuede
                     {{-- Catálogos (Marcas y Modelos): solo para quien tenga permiso (Administrador) --}}
-                    @puede('marcas.ver', 'modelos.ver')
-                    @php $enCatalogos = request()->routeIs('marcas.*', 'modelos.*'); @endphp
+                    @puede('marcas.ver', 'modelos.ver', 'puestos.ver')
+                    @php $enCatalogos = request()->routeIs('marcas.*', 'modelos.*', 'puestos.*'); @endphp
                     <li class="nav-item">
                         <a class="nav-link d-flex align-items-center {{ $enCatalogos ? 'active' : '' }}" data-bs-toggle="collapse"
                            href="#submenuCatalogos" role="button" aria-expanded="{{ $enCatalogos ? 'true' : 'false' }}" aria-controls="submenuCatalogos">
@@ -276,6 +329,13 @@
                                 <li class="nav-item">
                                     <a class="nav-link py-2 small {{ request()->routeIs('modelos.*') ? 'sub-active' : '' }}" href="{{ route('modelos.index') }}">
                                         <i class="bi bi-motherboard me-2"></i>Modelos
+                                    </a>
+                                </li>
+                                @endpuede
+                                @puede('puestos.ver')
+                                <li class="nav-item">
+                                    <a class="nav-link py-2 small {{ request()->routeIs('puestos.*') ? 'sub-active' : '' }}" href="{{ route('puestos.index') }}">
+                                        <i class="bi bi-briefcase me-2"></i>Puestos
                                     </a>
                                 </li>
                                 @endpuede

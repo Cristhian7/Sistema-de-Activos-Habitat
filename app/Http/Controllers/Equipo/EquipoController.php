@@ -9,6 +9,7 @@ use App\Models\TipoEquipo\TipoEquipo;
 use App\Models\Marca\Marca;
 use App\Models\Modelo\Modelo;
 use App\Models\Estado\Estado;
+use App\Models\Lote\Lote;
 use Illuminate\Support\Facades\Validator;
 
 class EquipoController extends Controller
@@ -16,7 +17,8 @@ class EquipoController extends Controller
     // Listado de equipos
     public function index()
     {
-        $equipos = Equipo::with(['tipoEquipo', 'estado', 'modelo.marca', 'asignacionActual.empleado'])->get();
+        // El listado no muestra fotos: no se cargan (cada una pesa cientos de KB)
+        $equipos = Equipo::select(Equipo::columnasSinImagen())->with(['tipoEquipo', 'estado', 'modelo.marca', 'asignacionActual.empleado'])->get();
         return view('equipo.index', compact('equipos'));
     }
 
@@ -30,7 +32,9 @@ class EquipoController extends Controller
         // Estado inicial de todo equipo nuevo, leído de la tabla estado
         $estadoActivo = Estado::findOrFail(Estado::idActivo());
 
-        return view('equipo.create', compact('tipos', 'marcas', 'modelos', 'estados', 'estadoActivo'));
+        $lotes = $this->lotesDisponibles();
+
+        return view('equipo.create', compact('tipos', 'marcas', 'modelos', 'estados', 'estadoActivo', 'lotes'));
     }
 
     // Guardar nuevo equipo
@@ -55,6 +59,7 @@ class EquipoController extends Controller
         'ex' => 'required|string|max:45',
         'fecha_compra' => 'required|date',
         'precio_compra' => 'required|numeric|min:0',
+        'lote_id_lote' => 'nullable|integer|exists:lote,id_lote',
         'estado_id_estado' => 'required|integer',
         'notas_adicionales' => 'required|string|max:1000',
         // Si ya hay una imagen temporal guardada, permitimos que el archivo sea opcional en este intento fallido
@@ -83,6 +88,17 @@ class EquipoController extends Controller
         'imagen_codigo.required_without' => 'Debe ingresar la fotografía del código contable del equipo',
     ]);
 
+    // Un equipo ligado a un lote: el lote debe tener cupo (no más equipos que su cantidad)
+    $validator->after(function ($validator) use ($request) {
+        if ($request->filled('lote_id_lote') && !$validator->errors()->has('lote_id_lote')) {
+            $lote = Lote::withCount('equipos')->find($request->lote_id_lote);
+
+            if ($lote && $lote->equipos_count >= $lote->cantidad) {
+                $validator->errors()->add('lote_id_lote', 'El lote ' . $lote->numero_lote . ' ya tiene registrados todos sus equipos (' . $lote->cantidad . ').');
+            }
+        }
+    });
+
     // Si la validación falla, retenemos las imágenes convirtiéndolas a Base64 temporalmente
     if ($validator->fails()) {
         $inputData = $request->all();
@@ -107,6 +123,9 @@ class EquipoController extends Controller
     // Todo equipo nuevo nace Activo (id leído de la tabla estado)
     $data['estado_id_estado'] = Estado::idActivo();
 
+    // Con lote, la fecha, el precio, el tipo y el modelo salen del lote (una sola fuente de verdad)
+    $data = $this->aplicarLote($data);
+
     // Procesar imagen del equipo (si se subió archivo nuevo o si se recupera del respaldo temporal)
     if ($request->hasFile('imagen_equipo')) {
         $data['imagen_equipo'] = file_get_contents($request->file('imagen_equipo')->getRealPath());
@@ -129,6 +148,54 @@ class EquipoController extends Controller
     return redirect()->route('equipos.index')->with('success', 'Equipo registrado exitosamente.');
 }
 
+    // Lotes a los que todavía se les pueden ligar equipos (más el actual del equipo al editar)
+    private function lotesDisponibles($actual = null)
+    {
+        return Lote::with(['tipoEquipo', 'modelo.marca'])->withCount('equipos')
+            ->orderByDesc('fecha_compra')->orderByDesc('id_lote')
+            ->get()
+            ->filter(fn ($l) => $l->equipos_count < $l->cantidad || (int) $l->id_lote === (int) $actual)
+            ->values();
+    }
+
+    // Copia del lote la fecha y el precio de compra, el tipo y el modelo
+    private function aplicarLote(array $data): array
+    {
+        $lote = Lote::find($data['lote_id_lote'] ?? null);
+
+        if ($lote) {
+            $data['fecha_compra'] = $lote->fecha_compra->format('Y-m-d');
+            $data['precio_compra'] = $lote->precio_unitario;
+            $data['tipo_equipo_id_tipo_equipo'] = $lote->tipo_equipo_id_tipo_equipo;
+            $data['modelo_id_modelo'] = $lote->modelo_id_modelo;
+        }
+
+        return $data;
+    }
+
+    // Fotografía de un equipo ("equipo" = equipo completo, "codigo" = código contable).
+    // Se entrega por aquí y no dentro de la página, para no cargar las vistas con binarios.
+    public function imagen($id, $tipo)
+    {
+        abort_unless(in_array($tipo, ['equipo', 'codigo'], true), 404);
+
+        $columna = $tipo === 'codigo' ? 'imagen_codigo' : 'imagen_equipo';
+        $binario = Equipo::where('id_equipo', $id)->value($columna);
+
+        abort_if($binario === null || $binario === '', 404);
+
+        // El tipo se detecta por el contenido real: si no es una imagen conocida, no se entrega
+        $info = @getimagesizefromstring($binario);
+        $mime = $info['mime'] ?? null;
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true), 404);
+
+        return response($binario, 200, [
+            'Content-Type'           => $mime,
+            'Content-Disposition'    => 'inline; filename="equipo-' . (int) $id . '-' . $tipo . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, max-age=3600',
+        ]);
+    }
     // Formulario de edición
     public function edit($id)
     {
@@ -138,7 +205,9 @@ class EquipoController extends Controller
         $modelos = Modelo::all();
         $estados = Estado::all();
 
-        return view('equipo.edit', compact('equipo', 'tipos', 'marcas', 'modelos', 'estados'));
+        $lotes = $this->lotesDisponibles($equipo->lote_id_lote);
+
+        return view('equipo.edit', compact('equipo', 'tipos', 'marcas', 'modelos', 'estados', 'lotes'));
     }
 
     // Actualizar equipo
@@ -179,6 +248,24 @@ class EquipoController extends Controller
     $equipo = Equipo::findOrFail($id);
     // El valor en libros lo calcula el sistema; nunca se toma del formulario
     $data = $request->except(['_token', '_method', 'valor_libros']);
+
+    // Ligar o cambiar de lote: el lote debe existir y tener cupo (si ya es su lote actual, no cuenta de nuevo)
+    if ($request->filled('lote_id_lote')) {
+        $lote = Lote::withCount('equipos')->find($request->lote_id_lote);
+
+        if (!$lote) {
+            return back()->withInput()->withErrors(['lote_id_lote' => 'El lote seleccionado no existe.']);
+        }
+
+        if ((int) $equipo->lote_id_lote !== (int) $lote->id_lote && $lote->equipos_count >= $lote->cantidad) {
+            return back()->withInput()->withErrors(['lote_id_lote' => 'El lote ' . $lote->numero_lote . ' ya tiene registrados todos sus equipos (' . $lote->cantidad . ').']);
+        }
+
+        // La fecha, el precio, el tipo y el modelo salen del lote
+        $data = $this->aplicarLote($data);
+    } else {
+        $data['lote_id_lote'] = null;
+    }
 
     // Manejo de la imagen del equipo
     if ($request->hasFile('imagen_equipo')) {

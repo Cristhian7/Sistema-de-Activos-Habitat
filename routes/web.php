@@ -33,10 +33,16 @@ Route::get('/dashboard', [App\Http\Controllers\Dashboard\DashboardController::cl
 // Cerrar sesión
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+// Mi firma: cada usuario maneja solo la suya (no necesita un permiso aparte)
+Route::get('/mi-firma', [App\Http\Controllers\Firma\FirmaController::class, 'mostrar'])->name('firma.mostrar');
+Route::post('/mi-firma', [App\Http\Controllers\Firma\FirmaController::class, 'guardar'])->name('firma.guardar');
+Route::delete('/mi-firma', [App\Http\Controllers\Firma\FirmaController::class, 'eliminar'])->name('firma.eliminar');
+
 //------------------EQUIPO------------------//
 Route::get('/equipos', [App\Http\Controllers\Equipo\EquipoController::class, 'index'])->name('equipos.index')->middleware('permiso:equipos.ver');
 Route::get('/equipos/create', [App\Http\Controllers\Equipo\EquipoController::class, 'create'])->name('equipos.create')->middleware('permiso:equipos.crear');
 Route::post('/equipos', [App\Http\Controllers\Equipo\EquipoController::class, 'store'])->name('equipos.store')->middleware('permiso:equipos.crear');
+Route::get('/equipos/{id}/imagen/{tipo}', [App\Http\Controllers\Equipo\EquipoController::class, 'imagen'])->name('equipos.imagen')->middleware('permiso:equipos.ver,tarjetas.ver,ventas.ver');
 Route::get('/equipos/{id}/edit', [App\Http\Controllers\Equipo\EquipoController::class, 'edit'])->name('equipos.edit')->middleware('permiso:equipos.editar');
 Route::put('/equipos/{id}', [App\Http\Controllers\Equipo\EquipoController::class, 'update'])->name('equipos.update')->middleware('permiso:equipos.editar');
 Route::delete('/equipos/{id}', [App\Http\Controllers\Equipo\EquipoController::class, 'destroy'])->name('equipos.destroy')->middleware('permiso:equipos.eliminar');
@@ -88,6 +94,46 @@ Route::post('/modelos', [App\Http\Controllers\Modelo\ModeloController::class, 's
 Route::get('/modelos/{id}/edit', [App\Http\Controllers\Modelo\ModeloController::class, 'edit'])->name('modelos.edit')->middleware('permiso:modelos.editar');
 Route::put('/modelos/{id}', [App\Http\Controllers\Modelo\ModeloController::class, 'update'])->name('modelos.update')->middleware('permiso:modelos.editar');
 Route::delete('/modelos/{id}', [App\Http\Controllers\Modelo\ModeloController::class, 'destroy'])->name('modelos.destroy')->middleware('permiso:modelos.eliminar');
+
+//------------------CATÁLOGO: PUESTOS (Administrador)------------------//
+Route::get('/puestos', [App\Http\Controllers\Puesto\PuestoController::class, 'index'])->name('puestos.index')->middleware('permiso:puestos.ver');
+Route::get('/puestos/create', [App\Http\Controllers\Puesto\PuestoController::class, 'create'])->name('puestos.create')->middleware('permiso:puestos.crear');
+Route::post('/puestos', [App\Http\Controllers\Puesto\PuestoController::class, 'store'])->name('puestos.store')->middleware('permiso:puestos.crear');
+Route::get('/puestos/{id}/edit', [App\Http\Controllers\Puesto\PuestoController::class, 'edit'])->name('puestos.edit')->middleware('permiso:puestos.editar');
+Route::put('/puestos/{id}', [App\Http\Controllers\Puesto\PuestoController::class, 'update'])->name('puestos.update')->middleware('permiso:puestos.editar');
+Route::delete('/puestos/{id}', [App\Http\Controllers\Puesto\PuestoController::class, 'destroy'])->name('puestos.destroy')->middleware('permiso:puestos.eliminar');
+
+//------------------VENTA (equipos con 3 años o más, al empleado que los usa)------------------//
+Route::get('/ventas', [App\Http\Controllers\Venta\VentaController::class, 'index'])->name('ventas.index')->middleware('permiso:ventas.ver');
+Route::get('/ventas/reporte', [App\Http\Controllers\Venta\VentaController::class, 'reporte'])->name('ventas.reporte')->middleware('permiso:ventas.ver');
+Route::get('/ventas/create/{idEquipo}', [App\Http\Controllers\Venta\VentaController::class, 'create'])->name('ventas.create')->middleware('permiso:ventas.crear');
+Route::post('/ventas', [App\Http\Controllers\Venta\VentaController::class, 'store'])->name('ventas.store')->middleware('permiso:ventas.crear');
+Route::get('/ventas/{id}/imprimir', [App\Http\Controllers\Venta\VentaController::class, 'imprimir'])->name('ventas.imprimir')->middleware('permiso:ventas.ver');
+
+//------------------LOTES (rol Compras)------------------//
+Route::get('/lotes', [App\Http\Controllers\Lote\LoteController::class, 'index'])->name('lotes.index')->middleware('permiso:lotes.ver');
+Route::get('/lotes/create', [App\Http\Controllers\Lote\LoteController::class, 'create'])->name('lotes.create')->middleware('permiso:lotes.crear');
+Route::post('/lotes', [App\Http\Controllers\Lote\LoteController::class, 'store'])->name('lotes.store')->middleware('permiso:lotes.crear');
+Route::get('/lotes/{id}', [App\Http\Controllers\Lote\LoteController::class, 'show'])->name('lotes.show')->middleware('permiso:lotes.ver');
+Route::get('/lotes/{id}/edit', [App\Http\Controllers\Lote\LoteController::class, 'edit'])->name('lotes.edit')->middleware('permiso:lotes.editar');
+Route::put('/lotes/{id}', [App\Http\Controllers\Lote\LoteController::class, 'update'])->name('lotes.update')->middleware('permiso:lotes.editar');
+Route::delete('/lotes/{id}', [App\Http\Controllers\Lote\LoteController::class, 'destroy'])->name('lotes.destroy')->middleware('permiso:lotes.eliminar');
+
+//------------------ADMINISTRACIÓN: USUARIOS Y ROLES------------------//
+// Solo el Administrador (acceso total). "usuarios.*" y "roles.*" no están en el catálogo, así que no se pueden asignar a otros roles.
+Route::get('/usuarios', [App\Http\Controllers\Usuario\UsuarioController::class, 'index'])->name('usuarios.index')->middleware('permiso:usuarios.ver');
+Route::get('/usuarios/create', [App\Http\Controllers\Usuario\UsuarioController::class, 'create'])->name('usuarios.create')->middleware('permiso:usuarios.crear');
+Route::post('/usuarios', [App\Http\Controllers\Usuario\UsuarioController::class, 'store'])->name('usuarios.store')->middleware('permiso:usuarios.crear');
+Route::get('/usuarios/{id}/edit', [App\Http\Controllers\Usuario\UsuarioController::class, 'edit'])->name('usuarios.edit')->middleware('permiso:usuarios.editar');
+Route::put('/usuarios/{id}', [App\Http\Controllers\Usuario\UsuarioController::class, 'update'])->name('usuarios.update')->middleware('permiso:usuarios.editar');
+Route::delete('/usuarios/{id}', [App\Http\Controllers\Usuario\UsuarioController::class, 'destroy'])->name('usuarios.destroy')->middleware('permiso:usuarios.eliminar');
+
+Route::get('/roles', [App\Http\Controllers\Rol\RolController::class, 'index'])->name('roles.index')->middleware('permiso:roles.ver');
+Route::get('/roles/create', [App\Http\Controllers\Rol\RolController::class, 'create'])->name('roles.create')->middleware('permiso:roles.crear');
+Route::post('/roles', [App\Http\Controllers\Rol\RolController::class, 'store'])->name('roles.store')->middleware('permiso:roles.crear');
+Route::get('/roles/{id}/edit', [App\Http\Controllers\Rol\RolController::class, 'edit'])->name('roles.edit')->middleware('permiso:roles.editar');
+Route::put('/roles/{id}', [App\Http\Controllers\Rol\RolController::class, 'update'])->name('roles.update')->middleware('permiso:roles.editar');
+Route::delete('/roles/{id}', [App\Http\Controllers\Rol\RolController::class, 'destroy'])->name('roles.destroy')->middleware('permiso:roles.eliminar');
 
 //------------------NOTIFICACIONES------------------//
 // Cada usuario solo ve y revisa las suyas (lo valida el controlador)
@@ -143,6 +189,9 @@ Route::prefix('reportes')->name('reportes.')->middleware('permiso:reportes.ver')
 
     Route::get('/equipos-disponibles', [$c, 'disponibles'])->name('disponibles');
     Route::get('/equipos-disponibles/imprimir', [$c, 'imprimirDisponibles'])->name('disponibles.imprimir');
+
+    Route::get('/equipos-vendidos', [$c, 'ventas'])->name('ventas');
+    Route::get('/equipos-vendidos/imprimir', [$c, 'imprimirVentas'])->name('ventas.imprimir');
 
     Route::get('/mantenimientos', [$c, 'mantenimientos'])->name('mantenimientos');
     Route::get('/mantenimientos/imprimir', [$c, 'imprimirMantenimientos'])->name('mantenimientos.imprimir');

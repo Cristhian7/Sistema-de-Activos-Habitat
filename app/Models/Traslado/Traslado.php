@@ -19,6 +19,7 @@ class Traslado extends Model
     public const CAUSA_DEVOLUCION = 'DEVOLUCION';       // se devolvió el equipo (botón "Devolver")
     public const CAUSA_REASIGNACION = 'REASIGNACION';   // el equipo pasó a otro empleado
     public const CAUSA_BAJA_EMPLEADO = 'BAJA_EMPLEADO'; // el empleado fue dado de baja
+    public const CAUSA_VENTA = 'VENTA';                 // el equipo se le vendió al empleado
 
     protected $fillable = [
         'equipo_id_equipo',
@@ -75,6 +76,7 @@ class Traslado extends Model
         return match ($this->causa_devolucion) {
             self::CAUSA_BAJA_EMPLEADO => 'Empleado dado de baja',
             self::CAUSA_REASIGNACION  => 'Reasignado a otro empleado',
+            self::CAUSA_VENTA         => 'Equipo vendido al empleado',
             default                   => 'Equipo devuelto',
         };
     }

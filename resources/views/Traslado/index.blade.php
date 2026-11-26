@@ -89,6 +89,9 @@
                         $bajaDelEquipo = $bajasPorEquipo->get($traslado->equipo_id_equipo);
                         // Se puede devolver mientras el traslado está vigente y el equipo no esté dado de baja
                         $sePuedeDevolver = $traslado->vigente && !$equipoEnBaja;
+                        // Si el equipo se le vendió al empleado, ya no es de la fundación (no es una baja normal)
+                        $vendido = $ventasPorEquipo->has($traslado->equipo_id_equipo);
+                        $cierraConVenta = $traslado->causa_devolucion === \App\Models\Traslado\Traslado::CAUSA_VENTA;
                     @endphp
                     <tr class="fila-traslado"
                         data-codigo="{{ Str::lower($traslado->equipo->codigo_contable ?? '') }}"
@@ -116,6 +119,9 @@
                                     @case(\App\Models\Traslado\Traslado::CAUSA_BAJA_EMPLEADO)
                                         <span class="badge bg-dark"><i class="bi bi-person-x me-1"></i>Empleado dado de baja</span>
                                         @break
+                                    @case(\App\Models\Traslado\Traslado::CAUSA_VENTA)
+                                        <span class="badge bg-success"><i class="bi bi-cash-coin me-1"></i>Equipo vendido</span>
+                                        @break
                                     @case(\App\Models\Traslado\Traslado::CAUSA_REASIGNACION)
                                         <span class="badge bg-info text-dark"><i class="bi bi-arrow-repeat me-1"></i>Reasignado</span>
                                         @break
@@ -132,7 +138,14 @@
                                 <span class="badge bg-success">Vigente</span>
                             @endif
 
-                            @if($equipoEnBaja)
+                            @if($equipoEnBaja && $vendido && !$cierraConVenta)
+                                {{-- Traslado anterior de un equipo que luego se vendió --}}
+                                <div class="{{ $traslado->vigente ? '' : 'mt-1' }}">
+                                    <span class="badge bg-success"><i class="bi bi-cash-coin me-1"></i>Equipo vendido</span>
+                                    <div class="small text-muted mt-1">{{ \Carbon\Carbon::parse($ventasPorEquipo[$traslado->equipo_id_equipo])->format('d/m/Y') }}</div>
+                                </div>
+                            @endif
+                            @if($equipoEnBaja && !$vendido)
                                 <div class="{{ $traslado->vigente ? '' : 'mt-1' }}">
                                     <span class="badge bg-danger"><i class="bi bi-laptop me-1"></i>Equipo dado de baja</span>
                                     @if($bajaDelEquipo?->fecha_baja)

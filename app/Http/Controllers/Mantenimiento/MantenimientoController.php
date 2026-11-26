@@ -28,7 +28,7 @@ class MantenimientoController extends Controller
                 'id_mantenimiento', 'equipo_id_equipo', 'empleado_id_empleado', 'tecnico_id_empleado',
                 'descripcion', 'fecha_mantenimiento',
             ])
-            ->with(['equipo', 'empleado', 'tecnico', 'piezas'])
+            ->with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado', 'tecnico', 'piezas'])
             ->orderByDesc('fecha_mantenimiento')
             ->orderByDesc('id_mantenimiento')
             ->get();

@@ -16,6 +16,7 @@
         'disponible'  => 'success',
         'sin_asignar' => 'success',
         'baja'        => 'danger',
+        'vendido'     => 'success',
         default       => 'secondary',
     };
 @endphp
@@ -62,6 +63,11 @@
                         <div class="col-md-4">
                             <div class="text-muted small">Fecha de la baja</div>
                             <div class="fw-semibold">{{ $situacion['hasta'] ? $situacion['hasta']->format('d/m/Y') : 'Sin registro de baja' }}</div>
+                        </div>
+                    @elseif($situacion['tipo'] === 'vendido')
+                        <div class="col-md-4">
+                            <div class="text-muted small">Fecha de la venta</div>
+                            <div class="fw-semibold">{{ $situacion['hasta'] ? $situacion['hasta']->format('d/m/Y') : 'N/A' }}</div>
                         </div>
                     @elseif($situacion['tipo'] === 'disponible')
                         <div class="col-md-4">
@@ -157,9 +163,11 @@
                                         @endif
                                     </td>
                                     <td class="text-end pe-4">
+                                        @if(!empty($mov['url']))
                                         <a href="{{ $mov['url'] }}" class="btn btn-outline-secondary btn-sm" title="Ver el registro de {{ strtolower($mov['titulo']) }}">
                                             <i class="bi bi-eye"></i>
                                         </a>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty

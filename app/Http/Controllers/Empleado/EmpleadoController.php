@@ -54,12 +54,12 @@ class EmpleadoController extends Controller
         $request->validate([
             'nombre_empleado' => 'required|string|max:100',
             'apellido_empleado' => 'required|string|max:100',
-            'cod_l4' => 'nullable|string|max:50',
+            'cod_l4' => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('empleado', 'cod_l4')],
             'puesto_id_puesto' => 'required|exists:puesto,id_puesto',
             'afiliado_id_afiliado' => 'required|exists:afiliado,id_afiliado',
             'rol_id_rol' => 'required|exists:rol,id_rol',
             'estado_id_estado' => 'required|exists:estado,id_estado',
-        ]);
+        ], ['cod_l4.unique' => 'Ya existe un empleado con ese código L4.']);
 
         Empleado::create($request->all());
 
@@ -86,12 +86,12 @@ class EmpleadoController extends Controller
         $request->validate([
             'nombre_empleado' => 'required|string|max:100',
             'apellido_empleado' => 'required|string|max:100',
-            'cod_l4' => 'nullable|string|max:50',
+            'cod_l4' => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('empleado', 'cod_l4')->ignore($id, 'id_empleado')],
             'puesto_id_puesto' => 'required|exists:puesto,id_puesto',
             'afiliado_id_afiliado' => 'required|exists:afiliado,id_afiliado',
             'rol_id_rol' => 'required|exists:rol,id_rol',
             'estado_id_estado' => 'required|exists:estado,id_estado',
-        ]);
+        ], ['cod_l4.unique' => 'Ya existe un empleado con ese código L4.']);
 
         $datos = $request->except('fecha_baja');
 

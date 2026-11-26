@@ -223,6 +223,7 @@
     <div class="barra-acciones">
         <button class="btn btn-print" onclick="window.print()">Imprimir</button>
         <a class="btn btn-back" href="{{ route('traslados.show', $traslado->id_traslado) }}" onclick="if (window.opener && !window.opener.closed) { window.opener.focus(); window.close(); var h = this.href; setTimeout(function () { window.location.href = h; }, 300); return false; }">Volver</a>
+        @include('partials.firma-aviso', ['empleado' => $tecnico ?? null])
     </div>
 
     @php
@@ -330,7 +331,7 @@
         <!-- Firmas -->
         <div class="firmas">
             <div class="firma">
-                <div class="linea"></div>
+                <div class="linea" style="position:relative;">@include('partials.firma-imagen', ['empleado' => $tecnico ?? null])</div>
                 <div class="dato">
                     {{ $nombreTecnico ?: 'Técnico' }}<br>
                     {{ $afiliadoTecnico ?: '—' }}<br>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Empleado\Empleado;
+use App\Models\Equipo\Equipo;
 use App\Models\Estado\Estado;
 use App\Models\Traslado\Traslado;
 
@@ -17,7 +18,14 @@ use App\Models\Traslado\Traslado;
  */
 class TarjetaController extends Controller
 {
-    private const RELACIONES_EQUIPO = ['equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'equipo.estado'];
+    // El equipo se carga sin sus fotografías (binarios pesados): se piden por su propia ruta (equipos.imagen)
+    private function relacionesEquipo(): array
+    {
+        return [
+            'equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()),
+            'equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'equipo.estado',
+        ];
+    }
 
     // Listado de empleados con los equipos que tienen a su cargo
     public function index()
@@ -70,7 +78,7 @@ class TarjetaController extends Controller
     {
         return Traslado::vigentes()
             ->whereHas('equipo', fn ($q) => $q->where('estado_id_estado', '!=', Estado::idBaja()))
-            ->with(self::RELACIONES_EQUIPO)
+            ->with($this->relacionesEquipo())
             ->orderBy('fecha_envio')
             ->orderBy('id_traslado');
     }

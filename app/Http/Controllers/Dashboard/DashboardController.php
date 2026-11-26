@@ -9,7 +9,9 @@ use App\Models\Empleado\Empleado;
 use App\Models\Equipo\Equipo;
 use App\Models\Estado\Estado;
 use App\Models\Mantenimiento\Mantenimiento;
+use App\Models\Lote\Lote;
 use App\Models\Traslado\Traslado;
+use App\Models\Venta\Venta;
 use App\Support\Permisos;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -57,7 +59,7 @@ class DashboardController extends Controller
             ->count();
 
         // ---- Resúmenes -----------------------------------------------------
-        $porTipo = (clone $activos)->with('tipoEquipo')->get()
+        $porTipo = (clone $activos)->select(Equipo::columnasSinImagen())->with('tipoEquipo')->get()
             ->groupBy(fn ($e) => $e->tipoEquipo->nombre_tipo ?? 'Sin tipo')
             ->map(fn ($g, $k) => ['etiqueta' => $k, 'cantidad' => $g->count()])
             ->sortByDesc('cantidad')->values();
@@ -84,13 +86,22 @@ class DashboardController extends Controller
         $trasladosSinDocumento = Traslado::sinDocumento()->count();
         $bajasSinDocumento = Baja::sinDocumento()->count();
 
+        // Lotes con equipos que todavía no se registran en Equipos
+        $lotes = Lote::withCount('equipos')->get()->filter(fn ($l) => $l->pendientes > 0);
+        $lotesPendientes = $lotes->count();
+        $equiposPorRegistrar = $lotes->sum('pendientes');
+
         return view('dashboard', [
             'trasladosSinDocumento' => $trasladosSinDocumento,
             'bajasSinDocumento' => $bajasSinDocumento,
             'totalActivos'   => $totalActivos,
             'asignados'      => $asignados,
             'disponibles'    => max($totalActivos - $asignados, 0),
-            'equiposBaja'    => Equipo::where('estado_id_estado', $idBaja)->count(),
+            // Los equipos vendidos también salen del inventario (estado Baja) pero no son una baja: se cuentan aparte
+            'equiposBaja'    => Equipo::where('estado_id_estado', $idBaja)->doesntHave('venta')->count(),
+            'equiposVendidos' => Venta::count(),
+            'lotesPendientes' => $lotesPendientes,
+            'equiposPorRegistrar' => $equiposPorRegistrar,
             'empleadosActivos' => Empleado::where('estado_id_estado', Estado::idActivo())->count(),
             'empleadosBaja'  => Empleado::where('estado_id_estado', $idBaja)->count(),
             'porReemplazar'  => $porReemplazar,
@@ -142,7 +153,7 @@ class DashboardController extends Controller
         $n = self::ACTIVIDAD_RECIENTE;
         $lista = collect();
 
-        foreach (Traslado::with(['equipo', 'empleado'])->orderByDesc('fecha_envio')->orderByDesc('id_traslado')->limit($n)->get() as $t) {
+        foreach (Traslado::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado'])->orderByDesc('fecha_envio')->orderByDesc('id_traslado')->limit($n)->get() as $t) {
             $lista->push([
                 'fecha' => $t->fecha_envio, 'orden' => $t->id_traslado, 'tipo' => 'Traslado',
                 'badge' => 'bg-primary', 'icono' => 'bi-arrow-left-right',
@@ -152,7 +163,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        foreach (Mantenimiento::with(['equipo', 'empleado'])->orderByDesc('fecha_mantenimiento')->orderByDesc('id_mantenimiento')->limit($n)->get() as $m) {
+        foreach (Mantenimiento::select(['id_mantenimiento', 'equipo_id_equipo', 'empleado_id_empleado', 'tecnico_id_empleado', 'descripcion', 'fecha_mantenimiento'])->with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado'])->orderByDesc('fecha_mantenimiento')->orderByDesc('id_mantenimiento')->limit($n)->get() as $m) {
             $lista->push([
                 'fecha' => $m->fecha_mantenimiento, 'orden' => $m->id_mantenimiento, 'tipo' => 'Mantenimiento',
                 'badge' => 'bg-warning text-dark', 'icono' => 'bi-tools',
@@ -162,7 +173,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        foreach (Baja::with(['equipo', 'empleado'])->orderByDesc('fecha_baja')->orderByDesc('id_baja')->limit($n)->get() as $b) {
+        foreach (Baja::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado'])->orderByDesc('fecha_baja')->orderByDesc('id_baja')->limit($n)->get() as $b) {
             $lista->push([
                 'fecha' => $b->fecha_baja, 'orden' => $b->id_baja, 'tipo' => 'Baja de equipo',
                 'badge' => 'bg-danger', 'icono' => 'bi-trash',

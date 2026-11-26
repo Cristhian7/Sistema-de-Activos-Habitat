@@ -33,7 +33,7 @@ class BajaController extends Controller
     // Listado de bajas
     public function index()
     {
-        $bajas = Baja::with(['equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'empleado', 'tecnico'])
+        $bajas = Baja::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'empleado', 'tecnico'])
             ->orderByDesc('id_baja')
             ->get();
 

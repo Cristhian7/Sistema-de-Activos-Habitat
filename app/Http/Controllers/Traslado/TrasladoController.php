@@ -17,25 +17,21 @@ class TrasladoController extends Controller
 {
     public function index(Request $request)
     {
-        $traslados = Traslado::with(['equipo.estado', 'empleado', 'tecnico', 'tecnicoDevolucion'])->get();
+        $traslados = Traslado::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'equipo.estado', 'equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'empleado.puesto', 'empleado.afiliado', 'tecnico', 'tecnicoDevolucion'])->get();
 
         // Fecha en que se dio de baja cada equipo (si hay registro de baja), para la columna Situación
         $bajasPorEquipo = Baja::orderBy('fecha_baja')->get()->groupBy('equipo_id_equipo')->map->last();
 
-        return view('traslado.index', compact('traslados', 'bajasPorEquipo'));
+        // Equipos que se vendieron al empleado (fecha de venta por equipo): no son bajas normales
+        $ventasPorEquipo = \App\Models\Venta\Venta::pluck('fecha_venta', 'equipo_id_equipo');
+
+        return view('traslado.index', compact('traslados', 'bajasPorEquipo', 'ventasPorEquipo'));
     }
 
     public function create()
     {
-        $equipos = Equipo::all();
-        $empleados = Empleado::all();
-
-        //$tipos = TipoEquipo::all();
-        //$marcas = Marca::all();
-        //$modelos = Modelo::all();
-        //$estados = Estado::all();
-
-        return view('traslado.create', compact('equipos', 'empleados'));
+        // El formulario busca el equipo y el empleado por código (AJAX): no hace falta cargarlos todos (con sus fotos)
+        return view('traslado.create');
     }
 
     public function store(Request $request)

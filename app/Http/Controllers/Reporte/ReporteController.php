@@ -14,6 +14,7 @@ use App\Models\Equipo\Equipo;
 use App\Models\Estado\Estado;
 use App\Models\Mantenimiento\Mantenimiento;
 use App\Models\Traslado\Traslado;
+use App\Models\Venta\Venta;
 
 /**
  * Reportería.
@@ -49,6 +50,8 @@ class ReporteController extends Controller
                 'descripcion' => 'Equipos que cumplieron ' . self::ANOS_REEMPLAZO . ' años desde su compra y ya se pueden reemplazar.'],
             ['ruta' => 'reportes.disponibles', 'titulo' => 'Equipos disponibles', 'icono' => 'bi-box-seam',
                 'descripcion' => 'Equipos activos que no están asignados a ningún empleado.'],
+            ['ruta' => 'reportes.ventas', 'titulo' => 'Equipos vendidos', 'icono' => 'bi-cash-coin',
+                'descripcion' => 'Equipos que se vendieron al empleado que los usaba: comprador, precio y valor en libros. Busca por código, año, mes y afiliado.'],
             ['ruta' => 'reportes.mantenimientos', 'titulo' => 'Mantenimientos realizados', 'icono' => 'bi-tools',
                 'descripcion' => 'Cantidad de mantenimientos por fecha, por mes y por técnico.'],
         ];
@@ -72,7 +75,7 @@ class ReporteController extends Controller
             'afiliado' => $this->entero($request->query('afiliado')),
         ];
 
-        $bajas = Baja::with(['equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'empleado.afiliado', 'tecnico'])
+        $bajas = Baja::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo', 'empleado.afiliado', 'tecnico'])
             ->when($f['codigo'], fn ($q, $v) => $q->whereHas('equipo', fn ($e) => $e->where('codigo_contable', 'like', "%{$v}%")))
             ->when($f['st'], fn ($q, $v) => $q->whereHas('equipo', fn ($e) => $e->where('st', 'like', "%{$v}%")))
             ->when($f['anio'], fn ($q, $v) => $q->whereYear('fecha_baja', $v))
@@ -156,7 +159,7 @@ class ReporteController extends Controller
     {
         $f = $this->filtrosFechaYTecnico($request);
 
-        $traslados = Traslado::with(['equipo', 'empleado.afiliado', 'tecnico'])
+        $traslados = Traslado::with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado.afiliado', 'tecnico'])
             ->when($f['desde'], fn ($q, $v) => $q->whereDate('fecha_envio', '>=', $v))
             ->when($f['hasta'], fn ($q, $v) => $q->whereDate('fecha_envio', '<=', $v))
             ->when($f['mes'], fn ($q, $v) => $q->whereRaw("DATE_FORMAT(fecha_envio, '%Y-%m') = ?", [$v]))
@@ -189,7 +192,7 @@ class ReporteController extends Controller
         $hoy = now();
         $limite = $hoy->copy()->subYears(self::ANOS_REEMPLAZO)->toDateString();
 
-        $todos = Equipo::with(['tipoEquipo', 'marca', 'modelo', 'asignacionActual.empleado.afiliado'])
+        $todos = Equipo::select(Equipo::columnasSinImagen())->with(['tipoEquipo', 'marca', 'modelo', 'asignacionActual.empleado.afiliado'])
             ->where('estado_id_estado', '!=', Estado::idBaja())
             ->whereNotNull('fecha_compra')
             ->where('fecha_compra', '<=', $limite)
@@ -246,7 +249,7 @@ class ReporteController extends Controller
         $base = Equipo::where('estado_id_estado', '!=', Estado::idBaja())->doesntHave('asignacionActual');
 
         $equipos = (clone $base)
-            ->with(['tipoEquipo', 'marca', 'modelo'])
+            ->select(Equipo::columnasSinImagen())->with(['tipoEquipo', 'marca', 'modelo'])
             ->when($f['codigo'], fn ($q, $v) => $q->where('codigo_contable', 'like', "%{$v}%"))
             ->when($f['st'], fn ($q, $v) => $q->where('st', 'like', "%{$v}%"))
             ->orderBy('codigo_contable')
@@ -271,7 +274,7 @@ class ReporteController extends Controller
         $f = $this->filtrosFechaYTecnico($request) + ['codigo' => $this->texto($request->query('codigo'))];
 
         $mantenimientos = Mantenimiento::select(['id_mantenimiento', 'equipo_id_equipo', 'empleado_id_empleado', 'tecnico_id_empleado', 'descripcion', 'fecha_mantenimiento'])
-            ->with(['equipo', 'empleado.afiliado', 'tecnico', 'piezas'])
+            ->with(['equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()), 'empleado.afiliado', 'tecnico', 'piezas'])
             ->when($f['codigo'], fn ($q, $v) => $q->whereHas('equipo', fn ($e) => $e->where('codigo_contable', 'like', "%{$v}%")))
             ->when($f['desde'], fn ($q, $v) => $q->whereDate('fecha_mantenimiento', '>=', $v))
             ->when($f['hasta'], fn ($q, $v) => $q->whereDate('fecha_mantenimiento', '<=', $v))
@@ -292,6 +295,56 @@ class ReporteController extends Controller
     }
 
     // ------------------------------------------------------------------
+    // 7. Equipos vendidos (al empleado que los usaba, pasados los 3 años)
+    // ------------------------------------------------------------------
+    public function ventas(Request $request, bool $imprimir = false)
+    {
+        $f = [
+            'codigo'   => $this->texto($request->query('codigo')),
+            'anio'     => $this->entero($request->query('anio'), 1900, 2200),
+            'mes'      => $this->entero($request->query('mes'), 1, 12),
+            'afiliado' => $this->entero($request->query('afiliado')),
+        ];
+
+        $ventas = Venta::with([
+                'equipo' => fn ($q) => $q->select(Equipo::columnasSinImagen()),
+                'equipo.tipoEquipo', 'equipo.marca', 'equipo.modelo',
+                'comprador.afiliado', 'tecnico',
+            ])
+            ->when($f['codigo'], fn ($q, $v) => $q->whereHas('equipo', fn ($e) => $e->where('codigo_contable', 'like', "%{$v}%")))
+            ->when($f['anio'], fn ($q, $v) => $q->whereYear('fecha_venta', $v))
+            ->when($f['mes'], fn ($q, $v) => $q->whereMonth('fecha_venta', $v))
+            ->when($f['afiliado'], fn ($q, $v) => $q->whereHas('comprador', fn ($e) => $e->where('afiliado_id_afiliado', $v)))
+            ->orderByDesc('fecha_venta')
+            ->orderByDesc('id_venta')
+            ->get();
+
+        $porAfiliado = $ventas
+            ->groupBy(fn ($v) => $v->comprador->afiliado->nombre_afiliado ?? 'Sin afiliado')
+            ->map(fn ($g, $k) => ['etiqueta' => $k, 'cantidad' => $g->count()])
+            ->sortByDesc('cantidad')
+            ->values();
+
+        return $this->vista('ventas', $imprimir, 'Equipos vendidos', [
+            'ventas'        => $ventas,
+            'totalGeneral'  => Venta::count(),
+            'totalVendido'  => (float) $ventas->sum('precio_venta'),
+            'totalLibros'   => (float) $ventas->sum('valor_libros'),
+            'porAfiliado'   => $porAfiliado,
+            'porMes'        => $this->resumenPorMes($ventas, 'fecha_venta'),
+            'anios'         => Venta::selectRaw('YEAR(fecha_venta) as anio')->distinct()->orderByDesc('anio')->pluck('anio'),
+            'afiliados'     => Afiliado::orderBy('nombre_afiliado')->get(),
+            'meses'         => self::MESES,
+            'f'             => $f,
+        ], [
+            'Código contable' => $f['codigo'],
+            'Año de venta'    => $f['anio'],
+            'Mes de venta'    => $f['mes'] ? self::MESES[$f['mes']] : null,
+            'Afiliado'        => $this->nombreAfiliado($f['afiliado']),
+        ]);
+    }
+
+    // ------------------------------------------------------------------
     // Impresión: misma pantalla pero con la hoja de impresión
     // ------------------------------------------------------------------
     public function imprimirBajasEquipos(Request $request)     { return $this->bajasEquipos($request, true); }
@@ -300,6 +353,7 @@ class ReporteController extends Controller
     public function imprimirReemplazo(Request $request)        { return $this->reemplazo($request, true); }
     public function imprimirDisponibles(Request $request)      { return $this->disponibles($request, true); }
     public function imprimirMantenimientos(Request $request)   { return $this->mantenimientos($request, true); }
+    public function imprimirVentas(Request $request)           { return $this->ventas($request, true); }
 
     // ------------------------------------------------------------------
     // Utilidades
