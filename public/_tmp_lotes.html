@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lotes - Control de Activos</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        :root {
+            --sidebar-bg: #1e293b;
+            --sidebar-hover: rgba(255, 255, 255, 0.08);
+            --sidebar-active: #0284c7;
+        }
+
+        body {
+            background-color: #f8fafc;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        /* Navbar Superior */
+        .navbar-custom {
+            background-color: var(--sidebar-bg);
+        }
+
+        /* Sidebar / Menú Lateral */
+        .sidebar-custom {
+            background-color: var(--sidebar-bg);
+            min-height: calc(100vh - 56px);
+        }
+
+        /* Menú fijo: al bajar en la página el menú se queda a la vista (solo en pantallas medianas o grandes).
+           Si el menú es más alto que la pantalla, tiene su propio scroll. */
+        @media (min-width: 768px) {
+            .sidebar-custom {
+                position: sticky;
+                top: var(--navbar-h, 62px);     /* alto de la barra superior (se mide con el script del final) */
+                align-self: flex-start;
+                min-height: 0;
+                height: calc(100vh - var(--navbar-h, 62px));
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+        }
+
+        .sidebar-heading {
+            color: #94a3b8;
+            letter-spacing: 0.05em;
+            font-size: 0.75rem;
+        }
+
+        /* Enlaces del Menú */
+        .sidebar-custom .nav-link {
+            color: #cbd5e1;
+            padding: 0.65rem 1rem;
+            border-radius: 0.375rem;
+            transition: all 0.2s ease-in-out;
+            font-weight: 500;
+        }
+
+        .sidebar-custom .nav-link:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .sidebar-custom .nav-link.active {
+            color: #ffffff;
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Submenú de Reportería */
+        .submenu-reportes {
+            border-left: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .sidebar-custom .submenu-reportes .nav-link.sub-active {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+            box-shadow: inset 3px 0 0 var(--sidebar-active);
+        }
+
+        .sidebar-custom [data-bs-toggle="collapse"] .bi-chevron-down {
+            transition: transform 0.2s ease-in-out;
+        }
+
+        .sidebar-custom [data-bs-toggle="collapse"][aria-expanded="true"] .bi-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        /* Tarjetas y Contenedores */
+        .card {
+            border: none;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar Superior -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom shadow-sm sticky-top">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand fw-bold fs-5" href="http://localhost/dashboard">
+                <i class="bi bi-pc-display-horizontal me-2 text-info"></i>Control de Activos
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+                <ul class="navbar-nav align-items-center">
+                                        <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle text-white d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle fs-5 me-2 text-info"></i> 
+                            <span>carla</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 p-1">
+                            <li>
+                                <a class="dropdown-item rounded py-2" href="http://localhost/mi-firma">
+                                    <i class="bi bi-pen me-2"></i>Mi firma
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form action="http://localhost/logout" method="POST">
+                                    <input type="hidden" name="_token" value="xJ9Xtoi05PpMVCRydhrf17oFDuJ6rEbYnZFyAxuO" autocomplete="off">                                    <button type="submit" class="dropdown-item text-danger rounded py-2">
+                                        <i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenedor Principal -->
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar / Menú Lateral -->
+            <nav id="sidebar" class="col-md-3 col-lg-2 d-md-block sidebar-custom collapse shadow-sm p-3">
+                <h6 class="sidebar-heading text-uppercase fw-bold mb-3 px-2">Menú Principal</h6>
+                <ul class="nav flex-column gap-1">
+                                                                                                                                                                <li class="nav-item">
+                        <a class="nav-link active" href="http://localhost/lotes">
+                            <i class="bi bi-boxes me-2"></i> Lotes
+                        </a>
+                    </li>
+                                                                                                    
+                                        
+                                        
+                                    </ul>
+            </nav>
+
+            <!-- Contenido dinámico -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+                
+<link rel="modulepreload" as="script" href="http://127.0.0.1:8123/build/assets/buscar-lote-DEqryxEU.js" /><script type="module" src="http://127.0.0.1:8123/build/assets/buscar-lote-DEqryxEU.js"></script>
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2 fw-bold text-dark"><i class="bi bi-boxes me-2"></i>Lotes de Equipo Nuevo</h1>
+        <a href="http://localhost/lotes/create" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i> Nuevo Lote
+    </a>
+    </div>
+
+
+
+<!-- Barra de Búsqueda Interactiva -->
+<form action="http://localhost/lotes" method="GET" style="margin-bottom: 0.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;" onsubmit="return false;">
+    <input type="text" id="searchInput" name="search" placeholder="Buscar por lote, fecha, modelo, proveedor, factura o código del equipo" value="" autocomplete="off"
+           style="flex: 1; min-width: 250px; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.875rem;">
+</form>
+<div id="contadorResultados" class="small text-muted mb-3" style="min-height: 1.25rem;"></div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="py-3 ps-3">Lote</th>
+                        <th class="py-3">Proveedor</th>
+                        <th class="py-3">Factura</th>
+                        <th class="py-3">Fecha de compra</th>
+                        <th class="py-3">Equipo</th>
+                        <th class="py-3 text-center">Cantidad</th>
+                        <th class="py-3 text-end">Precio c/u</th>
+                        <th class="py-3 text-end">Total</th>
+                        <th class="py-3">Registrados</th>
+                        <th class="py-3 text-end pe-3">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                                                                    <tr class="fila-lote"
+                            data-lote="LOTE-2099-0003"
+                            data-fecha="2026-11-02 02/11/2026"
+                            data-modelo="Laptop Dell Pro 16"
+                            data-proveedor="Mayorista"
+                            data-factura="F-9"
+                            data-codigos="CE-89001 CE-89002 CE-89003 CE-89004 CE-89005 CE-89006 CE-89007 CE-89008 CE-89009 CE-89010 CE-89011 CE-89012 CE-89013 CE-89014 CE-89015 CE-89016 CE-89017 CE-89018 CE-89019 CE-89020 CE-89021 CE-89022 CE-89023 CE-89024 CE-89025 CE-89026 CE-89027 CE-89028 CE-89029 CE-89030 CE-89031 CE-89032 CE-89033 CE-89034 CE-89035 CE-89036 CE-89037 CE-89038 CE-89039 CE-89040 CE-89041 CE-89042 CE-89043 CE-89044 CE-89045 CE-89046 CE-89047 CE-89048 CE-89049 CE-89050 CE-89051 CE-89052 CE-89053 CE-89054 CE-89055 CE-89056 CE-89057 CE-89058 CE-89059 CE-89060 CE-89061 CE-89062 CE-89063 CE-89064 CE-89065 CE-89066 CE-89067 CE-89068 CE-89069 CE-89070 CE-89071 CE-89072 CE-89073 CE-89074 CE-89075 CE-89076 CE-89077 CE-89078 CE-89079 CE-89080 CE-89081 CE-89082 CE-89083 CE-89084 CE-89085 CE-89086 CE-89087 CE-89088 CE-89089 CE-89090 CE-89091 CE-89092 CE-89093 CE-89094 CE-89095 CE-89096 CE-89097 CE-89098 CE-89099 CE-89100 CE-89101 CE-89102 CE-89103 CE-89104 CE-89105 CE-89106 CE-89107 CE-89108 CE-89109 CE-89110 CE-89111 CE-89112 CE-89113 CE-89114 CE-89115 CE-89116 CE-89117 CE-89118 CE-89119 CE-89120">
+                            <td class="ps-3 fw-semibold">LOTE-2099-0003
+                                                                    <div class="small text-muted fw-normal" title="CE-89001, CE-89002, CE-89003, CE-89004, CE-89005, CE-89006, CE-89007, CE-89008, CE-89009, CE-89010, CE-89011, CE-89012, CE-89013, CE-89014, CE-89015, CE-89016, CE-89017, CE-89018, CE-89019, CE-89020, CE-89021, CE-89022, CE-89023, CE-89024, CE-89025, CE-89026, CE-89027, CE-89028, CE-89029, CE-89030, CE-89031, CE-89032, CE-89033, CE-89034, CE-89035, CE-89036, CE-89037, CE-89038, CE-89039, CE-89040, CE-89041, CE-89042, CE-89043, CE-89044, CE-89045, CE-89046, CE-89047, CE-89048, CE-89049, CE-89050, CE-89051, CE-89052, CE-89053, CE-89054, CE-89055, CE-89056, CE-89057, CE-89058, CE-89059, CE-89060, CE-89061, CE-89062, CE-89063, CE-89064, CE-89065, CE-89066, CE-89067, CE-89068, CE-89069, CE-89070, CE-89071, CE-89072, CE-89073, CE-89074, CE-89075, CE-89076, CE-89077, CE-89078, CE-89079, CE-89080, CE-89081, CE-89082, CE-89083, CE-89084, CE-89085, CE-89086, CE-89087, CE-89088, CE-89089, CE-89090, CE-89091, CE-89092, CE-89093, CE-89094, CE-89095, CE-89096, CE-89097, CE-89098, CE-89099, CE-89100, CE-89101, CE-89102, CE-89103, CE-89104, CE-89105, CE-89106, CE-89107, CE-89108, CE-89109, CE-89110, CE-89111, CE-89112, CE-89113, CE-89114, CE-89115, CE-89116, CE-89117, CE-89118, CE-89119, CE-89120">CE-89001 … CE-89120</div>
+                                                            </td>
+                            <td>Mayorista</td>
+                            <td>F-9</td>
+                            <td>02/11/2026</td>
+                            <td>
+                                Laptop
+                                <div class="small text-muted">Dell Pro 16</div>
+                            </td>
+                            <td class="text-center">120</td>
+                            <td class="text-end">Q 7,500.50</td>
+                            <td class="text-end fw-semibold">Q 900,060.00</td>
+                            <td>
+                                                                    <span class="badge bg-warning text-dark">0 de 120</span>
+                                                            </td>
+                            <td class="text-end pe-3">
+                                <a href="http://localhost/lotes/20" class="btn btn-outline-secondary btn-sm" title="Ver"><i class="bi bi-eye"></i></a>
+                                <a href="http://localhost/lotes/20/imprimir" target="_blank" rel="opener" class="btn btn-outline-success btn-sm" title="Imprimir el lote con sus códigos"><i class="bi bi-printer"></i></a>
+                                                                <a href="http://localhost/lotes/20/edit" class="btn btn-outline-primary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+                                                                                            </td>
+                        </tr>
+                                                                    <tr class="fila-lote"
+                            data-lote="LOTE-2099-0001"
+                            data-fecha="2026-11-01 01/11/2026"
+                            data-modelo="Laptop Dell Pro 16"
+                            data-proveedor="Distribuidora Tech"
+                            data-factura="FAC-001"
+                            data-codigos="CE-85001 CE-85002 CE-85003">
+                            <td class="ps-3 fw-semibold">LOTE-2099-0001
+                                                                    <div class="small text-muted fw-normal" title="CE-85001, CE-85002, CE-85003">CE-85001 … CE-85003</div>
+                                                            </td>
+                            <td>Distribuidora Tech</td>
+                            <td>FAC-001</td>
+                            <td>01/11/2026</td>
+                            <td>
+                                Laptop
+                                <div class="small text-muted">Dell Pro 16</div>
+                            </td>
+                            <td class="text-center">3</td>
+                            <td class="text-end">Q 7,500.50</td>
+                            <td class="text-end fw-semibold">Q 22,501.50</td>
+                            <td>
+                                                                    <span class="badge bg-warning text-dark">1 de 3</span>
+                                                            </td>
+                            <td class="text-end pe-3">
+                                <a href="http://localhost/lotes/17" class="btn btn-outline-secondary btn-sm" title="Ver"><i class="bi bi-eye"></i></a>
+                                <a href="http://localhost/lotes/17/imprimir" target="_blank" rel="opener" class="btn btn-outline-success btn-sm" title="Imprimir el lote con sus códigos"><i class="bi bi-printer"></i></a>
+                                                                <a href="http://localhost/lotes/17/edit" class="btn btn-outline-primary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+                                                                                            </td>
+                        </tr>
+                                                                    <tr class="fila-lote"
+                            data-lote="LOTE-2099-0002"
+                            data-fecha="2026-10-15 15/10/2026"
+                            data-modelo="Laptop Dell Pro 16"
+                            data-proveedor="Comercial Ñandú"
+                            data-factura="OC-777"
+                            data-codigos="CE-86001 CE-86002">
+                            <td class="ps-3 fw-semibold">LOTE-2099-0002
+                                                                    <div class="small text-muted fw-normal" title="CE-86001, CE-86002">CE-86001 … CE-86002</div>
+                                                            </td>
+                            <td>Comercial Ñandú</td>
+                            <td>OC-777</td>
+                            <td>15/10/2026</td>
+                            <td>
+                                Laptop
+                                <div class="small text-muted">Dell Pro 16</div>
+                            </td>
+                            <td class="text-center">2</td>
+                            <td class="text-end">Q 7,500.50</td>
+                            <td class="text-end fw-semibold">Q 15,001.00</td>
+                            <td>
+                                                                    <span class="badge bg-warning text-dark">0 de 2</span>
+                                                            </td>
+                            <td class="text-end pe-3">
+                                <a href="http://localhost/lotes/18" class="btn btn-outline-secondary btn-sm" title="Ver"><i class="bi bi-eye"></i></a>
+                                <a href="http://localhost/lotes/18/imprimir" target="_blank" rel="opener" class="btn btn-outline-success btn-sm" title="Imprimir el lote con sus códigos"><i class="bi bi-printer"></i></a>
+                                                                <a href="http://localhost/lotes/18/edit" class="btn btn-outline-primary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+                                                                                            </td>
+                        </tr>
+                                                                    <tr class="fila-lote"
+                            data-lote="LOTE-2026-0001"
+                            data-fecha="2026-08-05 05/08/2026"
+                            data-modelo="Laptop Dell Latitude 3520"
+                            data-proveedor="Compusersa"
+                            data-factura="3594"
+                            data-codigos="CE-05001 CE-05002 CE-05003 CE-05004 CE-05005 CE-05006 CE-05007 CE-05008 CE-05009 CE-05010 CE-05011 CE-05012">
+                            <td class="ps-3 fw-semibold">LOTE-2026-0001
+                                                                    <div class="small text-muted fw-normal" title="CE-05001, CE-05002, CE-05003, CE-05004, CE-05005, CE-05006, CE-05007, CE-05008, CE-05009, CE-05010, CE-05011, CE-05012">CE-05001 … CE-05012</div>
+                                                            </td>
+                            <td>Compusersa</td>
+                            <td>3594</td>
+                            <td>05/08/2026</td>
+                            <td>
+                                Laptop
+                                <div class="small text-muted">Dell Latitude 3520</div>
+                            </td>
+                            <td class="text-center">12</td>
+                            <td class="text-end">Q 8,000.00</td>
+                            <td class="text-end fw-semibold">Q 96,000.00</td>
+                            <td>
+                                                                    <span class="badge bg-warning text-dark">1 de 12</span>
+                                                            </td>
+                            <td class="text-end pe-3">
+                                <a href="http://localhost/lotes/15" class="btn btn-outline-secondary btn-sm" title="Ver"><i class="bi bi-eye"></i></a>
+                                <a href="http://localhost/lotes/15/imprimir" target="_blank" rel="opener" class="btn btn-outline-success btn-sm" title="Imprimir el lote con sus códigos"><i class="bi bi-printer"></i></a>
+                                                                <a href="http://localhost/lotes/15/edit" class="btn btn-outline-primary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+                                                                                            </td>
+                        </tr>
+                                                                    <tr class="fila-lote"
+                            data-lote="LOTE-2098-0001"
+                            data-fecha="2025-01-01 01/01/2025"
+                            data-modelo="Laptop Dell Pro 16"
+                            data-proveedor="Viejo"
+                            data-factura=""
+                            data-codigos="">
+                            <td class="ps-3 fw-semibold">LOTE-2098-0001
+                                                            </td>
+                            <td>Viejo</td>
+                            <td>—</td>
+                            <td>01/01/2025</td>
+                            <td>
+                                Laptop
+                                <div class="small text-muted">Dell Pro 16</div>
+                            </td>
+                            <td class="text-center">1</td>
+                            <td class="text-end">Q 1.00</td>
+                            <td class="text-end fw-semibold">Q 1.00</td>
+                            <td>
+                                                                    <span class="badge bg-warning text-dark">0 de 1</span>
+                                                            </td>
+                            <td class="text-end pe-3">
+                                <a href="http://localhost/lotes/19" class="btn btn-outline-secondary btn-sm" title="Ver"><i class="bi bi-eye"></i></a>
+                                <a href="http://localhost/lotes/19/imprimir" target="_blank" rel="opener" class="btn btn-outline-success btn-sm" title="Imprimir el lote con sus códigos"><i class="bi bi-printer"></i></a>
+                                                                <a href="http://localhost/lotes/19/edit" class="btn btn-outline-primary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+                                                                                            </td>
+                        </tr>
+                                        <!-- Fila mostrada cuando el filtro no encuentra coincidencias -->
+                    <tr id="filaSinResultados" style="display: none;">
+                        <td colspan="10" class="text-center text-muted py-4"><i class="bi bi-search me-2"></i>No se encontraron lotes que coincidan con la búsqueda.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // El menú lateral fijo se pega justo debajo de la barra superior, sea cual sea su alto
+        (function () {
+            var barra = document.querySelector('nav.navbar');
+            if (!barra) return;
+            function medir() {
+                document.documentElement.style.setProperty('--navbar-h', barra.offsetHeight + 'px');
+            }
+            medir();
+            window.addEventListener('resize', medir);
+            // La barra cambia de alto al abrir/cerrar su menú en pantallas pequeñas
+            document.getElementById('navbarNav')?.addEventListener('shown.bs.collapse', medir);
+            document.getElementById('navbarNav')?.addEventListener('hidden.bs.collapse', medir);
+        })();
+    </script>
+<script>
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var i = document.getElementById('searchInput'), out = [], ok = true;
+    function vis() { return Array.from(document.querySelectorAll('tr.fila-lote')).filter(function (r) { return /^LOTE-209[89]/.test(r.dataset.lote) && r.style.display !== 'none'; }).map(function (r) { return r.dataset.lote.slice(-4); }).join(','); }
+    function caso(txt, esp) { i.value = txt; i.dispatchEvent(new Event('input')); var v = vis(), sin = document.getElementById('filaSinResultados').style.display !== 'none'; var b = v === esp; if (!b) ok = false; out.push((b ? 'OK   ' : 'FALLA ') + '"' + txt + '" -> [' + v + '] esperado [' + esp + ']' + (esp === '' ? ' mensaje=' + sin : '')); }
+    caso('', '0003,0001,0002,0001');
+    caso('lote-2099-0002', '0002');
+    caso('0003', '0003');
+    caso('2026-11-01', '0001');
+    caso('01/11/2026', '0001');
+    caso('15/10/2026', '0002');
+    caso('/11/2026', '0003,0001');
+    caso('pro 16', '0003,0001,0002,0001');
+    caso('dell', '0003,0001,0002,0001');
+    caso('laptop', '0003,0001,0002,0001');
+    caso('distribuidora', '0001');
+    caso('nandu', '0002');
+    caso('ÑANDÚ', '0002');
+    caso('mayorista', '0003');
+    caso('fac-001', '0001');
+    caso('oc-777', '0002');
+    caso('CE-85002', '0001');
+    caso('89120', '0003');
+    caso('zzzz', '');
+    caso('', '0003,0001,0002,0001');
+    var pre = document.createElement('pre'); pre.id = 'resultado'; pre.textContent = out.join('\n') + '\n' + (ok ? 'TODO CORRECTO' : 'HAY FALLAS'); document.body.appendChild(pre);
+  }, 700);
+});
+</script></body>
+</html>

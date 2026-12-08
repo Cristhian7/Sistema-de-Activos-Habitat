@@ -114,6 +114,7 @@ Route::get('/ventas/{id}/imprimir', [App\Http\Controllers\Venta\VentaController:
 Route::get('/lotes', [App\Http\Controllers\Lote\LoteController::class, 'index'])->name('lotes.index')->middleware('permiso:lotes.ver');
 Route::get('/lotes/create', [App\Http\Controllers\Lote\LoteController::class, 'create'])->name('lotes.create')->middleware('permiso:lotes.crear');
 Route::post('/lotes', [App\Http\Controllers\Lote\LoteController::class, 'store'])->name('lotes.store')->middleware('permiso:lotes.crear');
+Route::get('/lotes/{id}/imprimir', [App\Http\Controllers\Lote\LoteController::class, 'imprimir'])->name('lotes.imprimir')->middleware('permiso:lotes.ver');
 Route::get('/lotes/{id}', [App\Http\Controllers\Lote\LoteController::class, 'show'])->name('lotes.show')->middleware('permiso:lotes.ver');
 Route::get('/lotes/{id}/edit', [App\Http\Controllers\Lote\LoteController::class, 'edit'])->name('lotes.edit')->middleware('permiso:lotes.editar');
 Route::put('/lotes/{id}', [App\Http\Controllers\Lote\LoteController::class, 'update'])->name('lotes.update')->middleware('permiso:lotes.editar');
@@ -127,6 +128,13 @@ Route::post('/usuarios', [App\Http\Controllers\Usuario\UsuarioController::class,
 Route::get('/usuarios/{id}/edit', [App\Http\Controllers\Usuario\UsuarioController::class, 'edit'])->name('usuarios.edit')->middleware('permiso:usuarios.editar');
 Route::put('/usuarios/{id}', [App\Http\Controllers\Usuario\UsuarioController::class, 'update'])->name('usuarios.update')->middleware('permiso:usuarios.editar');
 Route::delete('/usuarios/{id}', [App\Http\Controllers\Usuario\UsuarioController::class, 'destroy'])->name('usuarios.destroy')->middleware('permiso:usuarios.eliminar');
+
+Route::get('/carga-masiva', [App\Http\Controllers\Importacion\ImportacionController::class, 'index'])->name('importacion.index')->middleware('permiso:importacion.crear');
+Route::get('/carga-masiva/plantilla', [App\Http\Controllers\Importacion\ImportacionController::class, 'plantilla'])->name('importacion.plantilla')->middleware('permiso:importacion.crear');
+Route::post('/carga-masiva', [App\Http\Controllers\Importacion\ImportacionController::class, 'analizar'])->name('importacion.analizar')->middleware('permiso:importacion.crear');
+Route::get('/carga-masiva/revision', [App\Http\Controllers\Importacion\ImportacionController::class, 'revision'])->name('importacion.revision')->middleware('permiso:importacion.crear');
+Route::post('/carga-masiva/confirmar', [App\Http\Controllers\Importacion\ImportacionController::class, 'confirmar'])->name('importacion.confirmar')->middleware('permiso:importacion.crear');
+Route::post('/carga-masiva/cancelar', [App\Http\Controllers\Importacion\ImportacionController::class, 'cancelar'])->name('importacion.cancelar')->middleware('permiso:importacion.crear');
 
 Route::get('/roles', [App\Http\Controllers\Rol\RolController::class, 'index'])->name('roles.index')->middleware('permiso:roles.ver');
 Route::get('/roles/create', [App\Http\Controllers\Rol\RolController::class, 'create'])->name('roles.create')->middleware('permiso:roles.crear');

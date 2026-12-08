@@ -6,6 +6,7 @@
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2 fw-bold text-dark"><i class="bi bi-boxes me-2"></i>Lote {{ $lote->numero_lote }}</h1>
     <div class="d-flex gap-2">
+        <a href="{{ route('lotes.imprimir', $lote->id_lote) }}" target="_blank" rel="opener" class="btn btn-success btn-sm"><i class="bi bi-printer me-1"></i> Imprimir lote</a>
         @puede('lotes.editar')
         <a href="{{ route('lotes.edit', $lote->id_lote) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i> Editar</a>
         @endpuede
@@ -43,6 +44,27 @@
                     <div class="col-md-12"><div class="text-muted small">Notas</div><div class="fw-semibold" style="white-space: pre-line;">{{ $lote->notas }}</div></div>
                 @endif
             </div>
+        </div>
+    </div>
+
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm p-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-upc-scan me-2"></i>Códigos contables asignados</h5>
+            @if($lote->codigos->isEmpty())
+                <p class="text-muted mb-0">Este lote se registró antes de asignar códigos, por eso no tiene códigos asignados.</p>
+            @else
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach($lote->codigos as $c)
+                        @php $equipoDelCodigo = $registrados->get(strtoupper($c->codigo_contable)); @endphp
+                        @if($equipoDelCodigo)
+                            <span class="badge bg-success fs-6 fw-semibold" title="Ya registrado como equipo"><i class="bi bi-check-circle me-1"></i>{{ $c->codigo_contable }}</span>
+                        @else
+                            <span class="badge bg-warning text-dark fs-6 fw-semibold" title="Pendiente de registrar en Equipos"><i class="bi bi-hourglass-split me-1"></i>{{ $c->codigo_contable }}</span>
+                        @endif
+                    @endforeach
+                </div>
+                <div class="small text-muted mt-2"><span class="badge bg-success">&nbsp;</span> registrado como equipo &nbsp; <span class="badge bg-warning">&nbsp;</span> pendiente de registrar en Equipos</div>
+            @endif
         </div>
     </div>
 

@@ -10,6 +10,7 @@ use App\Models\Marca\Marca;
 use App\Models\Modelo\Modelo;
 use App\Models\Estado\Estado;
 use App\Models\Lote\Lote;
+use App\Models\Lote\LoteCodigo;
 use Illuminate\Support\Facades\Validator;
 
 class EquipoController extends Controller
@@ -90,6 +91,13 @@ class EquipoController extends Controller
 
     // Un equipo ligado a un lote: el lote debe tener cupo (no más equipos que su cantidad)
     $validator->after(function ($validator) use ($request) {
+        // El código contable debe ser uno de los que Compras asignó al lote (y un código de lote no se usa sin su lote)
+        if (!$validator->errors()->has('codigo_contable') && !$validator->errors()->has('lote_id_lote')) {
+            if ($mensaje = $this->errorDeCodigoLote((string) $request->codigo_contable, $request->lote_id_lote)) {
+                $validator->errors()->add('codigo_contable', $mensaje);
+            }
+        }
+
         if ($request->filled('lote_id_lote') && !$validator->errors()->has('lote_id_lote')) {
             $lote = Lote::withCount('equipos')->find($request->lote_id_lote);
 
@@ -148,10 +156,43 @@ class EquipoController extends Controller
     return redirect()->route('equipos.index')->with('success', 'Equipo registrado exitosamente.');
 }
 
+    /**
+     * Compras asigna el código contable de cada equipo al registrar el lote. Aquí se cuida que:
+     *  - un equipo de un lote use uno de los códigos de ese lote (si el lote tiene códigos asignados),
+     *  - un código asignado a un lote no se use sin elegir ese lote.
+     * Devuelve el mensaje de error o null si todo está bien.
+     */
+    private function errorDeCodigoLote(string $codigo, $loteId): ?string
+    {
+        $codigo = strtoupper(trim($codigo));
+
+        if ($codigo === '') {
+            return null;
+        }
+
+        if ($loteId) {
+            $lote = Lote::with('codigos')->find($loteId);
+
+            if ($lote && $lote->codigos->isNotEmpty() && !$lote->codigos->pluck('codigo_contable')->contains($codigo)) {
+                $pendientes = $lote->codigosPendientes();
+
+                return 'El código ' . $codigo . ' no es de este lote (' . $lote->numero_lote . ').'
+                    . ($pendientes ? ' Códigos pendientes: ' . implode(', ', array_slice($pendientes, 0, 8)) . (count($pendientes) > 8 ? '...' : '') . '.' : '');
+            }
+
+            return null;
+        }
+
+        $reservado = LoteCodigo::with('lote')->where('codigo_contable', $codigo)->first();
+
+        return $reservado
+            ? 'El código ' . $codigo . ' está asignado al lote ' . ($reservado->lote->numero_lote ?? '') . ': elige ese lote en el campo "Lote de compra".'
+            : null;
+    }
     // Lotes a los que todavía se les pueden ligar equipos (más el actual del equipo al editar)
     private function lotesDisponibles($actual = null)
     {
-        return Lote::with(['tipoEquipo', 'modelo.marca'])->withCount('equipos')
+        return Lote::with(['tipoEquipo', 'modelo.marca', 'codigos'])->withCount('equipos')
             ->orderByDesc('fecha_compra')->orderByDesc('id_lote')
             ->get()
             ->filter(fn ($l) => $l->equipos_count < $l->cantidad || (int) $l->id_lote === (int) $actual)
@@ -265,6 +306,11 @@ class EquipoController extends Controller
         $data = $this->aplicarLote($data);
     } else {
         $data['lote_id_lote'] = null;
+    }
+
+    // El código debe ser del lote elegido; un código asignado a un lote no se usa sin él
+    if ($mensaje = $this->errorDeCodigoLote((string) $request->codigo_contable, $request->lote_id_lote)) {
+        return back()->withInput()->withErrors(['codigo_contable' => $mensaje]);
     }
 
     // Manejo de la imagen del equipo

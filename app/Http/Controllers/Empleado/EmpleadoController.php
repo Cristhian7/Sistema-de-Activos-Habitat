@@ -42,7 +42,10 @@ class EmpleadoController extends Controller
         // Estado Activo leído de la tabla estado
         $estadoActivo = Estado::findOrFail(Estado::idActivo());
 
-        return view('Empleado.create', compact('puestos', 'afiliados', 'roles', 'estadoActivo'));
+        // Rol por defecto: Colaborador (empleados que solo reciben equipos y no usan el sistema)
+        $rolPorDefecto = Rol::whereRaw('LOWER(nombre_rol) = ?', ['colaborador'])->value('id_rol');
+
+        return view('Empleado.create', compact('puestos', 'afiliados', 'roles', 'estadoActivo', 'rolPorDefecto'));
     }
 
     // Método para almacenar el nuevo registro

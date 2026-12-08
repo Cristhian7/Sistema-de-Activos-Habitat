@@ -279,8 +279,8 @@
                     </li>
                     @endpuede
                     {{-- Administración (Usuarios y Roles): solo el Administrador --}}
-                    @puede('usuarios.ver', 'roles.ver')
-                    @php $enAdmin = request()->routeIs('usuarios.*', 'roles.*'); @endphp
+                    @puede('usuarios.ver', 'roles.ver', 'importacion.crear')
+                    @php $enAdmin = request()->routeIs('usuarios.*', 'roles.*', 'importacion.*'); @endphp
                     <li class="nav-item">
                         <a class="nav-link d-flex align-items-center {{ $enAdmin ? 'active' : '' }}" data-bs-toggle="collapse"
                            href="#submenuAdmin" role="button" aria-expanded="{{ $enAdmin ? 'true' : 'false' }}" aria-controls="submenuAdmin">
@@ -300,6 +300,13 @@
                                 <li class="nav-item">
                                     <a class="nav-link py-2 small {{ request()->routeIs('roles.*') ? 'sub-active' : '' }}" href="{{ route('roles.index') }}">
                                         <i class="bi bi-shield-check me-2"></i>Roles
+                                    </a>
+                                </li>
+                                @endpuede
+                                @puede('importacion.crear')
+                                <li class="nav-item">
+                                    <a class="nav-link py-2 small {{ request()->routeIs('importacion.*') ? 'sub-active' : '' }}" href="{{ route('importacion.index') }}">
+                                        <i class="bi bi-file-earmark-arrow-up me-2"></i>Carga masiva
                                     </a>
                                 </li>
                                 @endpuede

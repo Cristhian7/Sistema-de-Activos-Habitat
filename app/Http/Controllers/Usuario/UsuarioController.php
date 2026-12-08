@@ -53,6 +53,11 @@ class UsuarioController extends Controller
 
         $empleado = Empleado::findOrFail($request->empleado_id_empleado);
 
+        if (!Permisos::permisosDe((int) $request->rol_id_rol)) {
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['rol_id_rol' => 'Ese rol no tiene permisos: con él el usuario no podría usar el sistema. Elige otro rol (los empleados que solo reciben equipos no necesitan usuario).']);
+        }
+
         if (Estado::esBaja($empleado->estado_id_estado)) {
             return back()->withInput($request->except('password', 'password_confirmation'))
                 ->withErrors(['empleado_id_empleado' => 'No se puede crear un usuario para un empleado dado de baja.']);
@@ -98,6 +103,11 @@ class UsuarioController extends Controller
 
         $rolNuevo = (int) $request->rol_id_rol;
         $rolActual = (int) $usuario->empleado->rol_id_rol;
+
+        if ($rolNuevo !== $rolActual && !Permisos::permisosDe($rolNuevo)) {
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['rol_id_rol' => 'Ese rol no tiene permisos: con él el usuario no podría usar el sistema.']);
+        }
 
         if ($rolNuevo !== $rolActual) {
             // Nadie se quita a sí mismo el acceso: dejaría el sistema sin quien lo administre desde esa cuenta

@@ -84,7 +84,7 @@
                     <select class="form-select @error('rol_id_rol') is-invalid @enderror" id="rol_id_rol" name="rol_id_rol" required>
                         <option value="">Seleccione un rol...</option>
                         @foreach($roles as $rol)
-                            <option value="{{ $rol->id_rol }}" {{ old('rol_id_rol') == $rol->id_rol ? 'selected' : '' }}>
+                            <option value="{{ $rol->id_rol }}" {{ old('rol_id_rol', $rolPorDefecto ?? null) == $rol->id_rol ? 'selected' : '' }}>
                                 {{ $rol->nombre_rol }}
                             </option>
                         @endforeach

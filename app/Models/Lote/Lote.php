@@ -52,6 +52,28 @@ class Lote extends Model
         return $this->belongsTo(Empleado::class, 'registrado_por', 'id_empleado');
     }
 
+    // Códigos contables asignados a los equipos de este lote
+    public function codigos()
+    {
+        return $this->hasMany(LoteCodigo::class, 'lote_id_lote', 'id_lote')->orderBy('id_lote_codigo');
+    }
+
+    /**
+     * Códigos del lote que todavía no se registran como equipo (se les puede dar de alta en Equipos).
+     * $incluir: un código que también debe aparecer (el del equipo que se está editando).
+     */
+    public function codigosPendientes(?string $incluir = null): array
+    {
+        $codigos = $this->codigos->pluck('codigo_contable')->all();
+
+        if (!$codigos) {
+            return [];
+        }
+
+        $usados = Equipo::whereIn('codigo_contable', $codigos)->pluck('codigo_contable')->map(fn ($c) => strtoupper($c))->all();
+
+        return array_values(array_filter($codigos, fn ($c) => !in_array(strtoupper($c), $usados, true) || ($incluir !== null && strtoupper($c) === strtoupper($incluir))));
+    }
     public function equipos()
     {
         return $this->hasMany(Equipo::class, 'lote_id_lote', 'id_lote');

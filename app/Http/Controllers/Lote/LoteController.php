@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Lote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Equipo\Equipo;
 use App\Models\Lote\Lote;
+use App\Models\Lote\LoteCodigo;
 use App\Models\Marca\Marca;
 use App\Models\Modelo\Modelo;
 use App\Models\TipoEquipo\TipoEquipo;
@@ -11,15 +13,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Lotes de equipo nuevo. Los registra el rol Compras (permisos lotes.*).
+ * Al registrar el lote se asigna el código contable de cada equipo (uno por equipo).
  */
 class LoteController extends Controller
 {
     public function index()
     {
-        $lotes = Lote::with(['tipoEquipo', 'modelo.marca', 'registrador'])
+        $lotes = Lote::with(['tipoEquipo', 'modelo.marca', 'registrador', 'codigos'])
             ->withCount('equipos')
             ->orderByDesc('fecha_compra')
             ->orderByDesc('id_lote')
@@ -36,24 +40,33 @@ class LoteController extends Controller
     public function store(Request $request)
     {
         $this->limpiarTextos($request);
-        $request->validate($this->reglas(), $this->mensajes());
+
+        $validador = validator($request->all(), $this->reglas(), $this->mensajes());
+        $validador->after(fn (Validator $v) => $this->validarCodigos($v, $request, null));
+        $validador->validate();
 
         $lote = DB::transaction(function () use ($request) {
             // El número lo genera el sistema; se calcula dentro de la transacción para no repetirlo
-            return Lote::create([
+            $lote = Lote::create([
                 'numero_lote'    => Lote::siguienteNumero(),
                 'registrado_por' => Auth::user()?->empleado_id_empleado,
                 'creado_en'      => now(),
             ] + $request->only($this->camposLote()));
+
+            foreach (LoteCodigo::parsear($request->codigos) as $codigo) {
+                LoteCodigo::create(['lote_id_lote' => $lote->id_lote, 'codigo_contable' => $codigo]);
+            }
+
+            return $lote;
         });
 
         return redirect()->route('lotes.show', $lote->id_lote)
-            ->with('success', 'Lote ' . $lote->numero_lote . ' registrado exitosamente.');
+            ->with('success', 'Lote ' . $lote->numero_lote . ' registrado con sus ' . $lote->cantidad . ' códigos de equipo.');
     }
 
     public function show($id)
     {
-        $lote = Lote::with(['tipoEquipo', 'modelo.marca', 'registrador'])->withCount('equipos')->findOrFail($id);
+        $lote = Lote::with(['tipoEquipo', 'modelo.marca', 'registrador', 'codigos'])->withCount('equipos')->findOrFail($id);
 
         // Equipos ya registrados de este lote (sin cargar sus fotografías)
         $equipos = $lote->equipos()
@@ -62,22 +75,42 @@ class LoteController extends Controller
             ->orderBy('codigo_contable')
             ->get();
 
-        return view('Lote.show', compact('lote', 'equipos'));
+        // Estado de cada código asignado: ya es un equipo registrado o sigue pendiente
+        $registrados = $equipos->keyBy(fn ($e) => strtoupper($e->codigo_contable));
+
+        return view('Lote.show', compact('lote', 'equipos', 'registrados'));
+    }
+
+    // Hoja del lote con el código contable de cada equipo (firma quien registró el lote)
+    public function imprimir($id)
+    {
+        $lote = Lote::with(['tipoEquipo', 'modelo.marca', 'registrador.puesto', 'codigos'])->withCount('equipos')->findOrFail($id);
+
+        // Equipos ya registrados de este lote (sin cargar sus fotografías), para marcar cada código
+        $registrados = $lote->equipos()
+            ->select(['id_equipo', 'codigo_contable', 'st', 'estado_id_estado', 'lote_id_lote'])
+            ->get()
+            ->keyBy(fn ($e) => strtoupper($e->codigo_contable));
+
+        return view('Lote.print', compact('lote', 'registrados'));
     }
 
     public function edit($id)
     {
-        $lote = Lote::withCount('equipos')->findOrFail($id);
+        $lote = Lote::with('codigos')->withCount('equipos')->findOrFail($id);
 
         return view('Lote.edit', $this->datosFormulario($lote));
     }
 
     public function update(Request $request, $id)
     {
-        $lote = Lote::withCount('equipos')->findOrFail($id);
+        $lote = Lote::with('codigos')->withCount('equipos')->findOrFail($id);
 
         $this->limpiarTextos($request);
-        $request->validate($this->reglas(), $this->mensajes());
+
+        $validador = validator($request->all(), $this->reglas(), $this->mensajes());
+        $validador->after(fn (Validator $v) => $this->validarCodigos($v, $request, $lote));
+        $validador->validate();
 
         // La cantidad no puede quedar por debajo de los equipos que ya se registraron de este lote
         if ((int) $request->cantidad < $lote->equipos_count) {
@@ -100,7 +133,18 @@ class LoteController extends Controller
             }
         }
 
-        $lote->update($request->only($this->camposLote()));
+        DB::transaction(function () use ($request, $lote) {
+            $lote->update($request->only($this->camposLote()));
+
+            // Los códigos se sincronizan: se quitan los que ya no están y se agregan los nuevos
+            $nuevos = LoteCodigo::parsear($request->codigos);
+            $lote->codigos()->whereNotIn('codigo_contable', $nuevos)->delete();
+            $actuales = $lote->codigos()->pluck('codigo_contable')->all();
+
+            foreach (array_diff($nuevos, $actuales) as $codigo) {
+                LoteCodigo::create(['lote_id_lote' => $lote->id_lote, 'codigo_contable' => $codigo]);
+            }
+        });
 
         return redirect()->route('lotes.show', $lote->id_lote)->with('success', 'Lote actualizado exitosamente.');
     }
@@ -116,9 +160,63 @@ class LoteController extends Controller
                 ($lote->equipos_count === 1 ? ' equipo registrado.' : ' equipos registrados.'));
         }
 
-        $lote->delete();
+        $lote->delete(); // sus códigos se eliminan en cascada
 
         return redirect()->route('lotes.index')->with('success', 'Lote ' . $lote->numero_lote . ' eliminado exitosamente.');
+    }
+
+    /**
+     * Reglas de los códigos contables del lote:
+     *  - exactamente uno por equipo (tantos como la cantidad),
+     *  - formato válido y sin repetirse,
+     *  - que no existan ya como equipo ni estén asignados a otro lote,
+     *  - al editar: los códigos de equipos ya registrados de este lote no se pueden quitar.
+     */
+    private function validarCodigos(Validator $v, Request $request, ?Lote $lote): void
+    {
+        $codigos = LoteCodigo::parsear($request->codigos);
+
+        if (!$codigos) {
+            $v->errors()->add('codigos', 'Escribe el código contable de cada equipo del lote (uno por línea).');
+            return;
+        }
+
+        $cantidad = (int) $request->cantidad;
+
+        if ($cantidad > 0 && count($codigos) !== $cantidad) {
+            $v->errors()->add('codigos', 'La cantidad es ' . $cantidad . ' pero escribiste ' . count($codigos) . ' códigos: debe haber uno por cada equipo.');
+        }
+
+        $invalidos = array_values(array_filter($codigos, fn ($c) => !preg_match(LoteCodigo::PATRON, $c)));
+        if ($invalidos) {
+            $v->errors()->add('codigos', 'Códigos con formato no válido (solo letras, números y . _ - /, sin espacios, máximo 45 caracteres): ' . implode(', ', array_slice($invalidos, 0, 5)) . (count($invalidos) > 5 ? '...' : ''));
+        }
+
+        $repetidos = array_keys(array_filter(array_count_values($codigos), fn ($n) => $n > 1));
+        if ($repetidos) {
+            $v->errors()->add('codigos', 'Códigos repetidos en la lista: ' . implode(', ', $repetidos) . '.');
+        }
+
+        // Equipos del propio lote: sus códigos son válidos aunque ya existan como equipo
+        $propios = $lote ? $lote->equipos()->pluck('codigo_contable')->map(fn ($c) => strtoupper($c))->all() : [];
+
+        $yaEquipo = Equipo::whereIn('codigo_contable', $codigos)->pluck('codigo_contable')->map(fn ($c) => strtoupper($c))->diff($propios)->values()->all();
+        if ($yaEquipo) {
+            $v->errors()->add('codigos', 'Ya existe un equipo con estos códigos: ' . implode(', ', array_slice($yaEquipo, 0, 5)) . (count($yaEquipo) > 5 ? '...' : '') . '.');
+        }
+
+        $enOtroLote = LoteCodigo::whereIn('codigo_contable', $codigos)
+            ->when($lote, fn ($q) => $q->where('lote_id_lote', '!=', $lote->id_lote))
+            ->with('lote')->get();
+        if ($enOtroLote->isNotEmpty()) {
+            $v->errors()->add('codigos', 'Estos códigos ya están asignados a otro lote: ' . $enOtroLote->map(fn ($c) => $c->codigo_contable . ' (' . ($c->lote->numero_lote ?? 'otro lote') . ')')->take(5)->implode(', ') . '.');
+        }
+
+        // No se puede quitar el código de un equipo que ya se registró
+        $faltan = array_values(array_diff($propios, $codigos));
+        if ($faltan) {
+            $v->errors()->add('codigos', 'No puedes quitar los códigos de equipos ya registrados de este lote: ' . implode(', ', $faltan) . '.');
+        }
     }
 
     private function camposLote(): array
@@ -134,6 +232,9 @@ class LoteController extends Controller
             'marcas'      => Marca::orderBy('nombre_marca')->get(),
             'modelos'     => Modelo::orderBy('nombre_modelo')->get(),
             'proveedores' => Lote::select('proveedor')->distinct()->orderBy('proveedor')->pluck('proveedor'),
+            // Códigos ya guardados (uno por línea) para mostrarlos al editar
+            'codigosActuales' => $lote ? $lote->codigos->pluck('codigo_contable')->implode("\n") : '',
+            'codigosUsados'   => $lote ? $lote->equipos()->pluck('codigo_contable')->map(fn ($c) => strtoupper($c))->all() : [],
         ];
     }
 
@@ -156,6 +257,7 @@ class LoteController extends Controller
             'modelo_id_modelo'           => ['required', 'integer', Rule::exists('modelo', 'id_modelo')],
             'cantidad'                   => ['required', 'integer', 'min:1', 'max:9999'],
             'precio_unitario'            => ['required', 'numeric', 'min:0', 'max:99999999.99'],
+            'codigos'                    => ['required', 'string', 'max:100000'],
             'notas'                      => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -181,6 +283,8 @@ class LoteController extends Controller
             'precio_unitario.numeric'              => 'El precio debe ser un número.',
             'precio_unitario.min'                  => 'El precio no puede ser negativo.',
             'precio_unitario.max'                  => 'El precio es demasiado grande.',
+            'codigos.required'                     => 'Escribe el código contable de cada equipo del lote (uno por línea).',
+            'codigos.max'                          => 'La lista de códigos es demasiado larga.',
             'notas.max'                            => 'Las notas no pueden superar los 1000 caracteres.',
         ];
     }

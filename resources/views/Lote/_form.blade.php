@@ -112,6 +112,19 @@
                 </div>
 
                 <div class="col-md-12">
+                    <label for="codigos" class="form-label fw-semibold">Códigos contables de los equipos <span class="text-danger">*</span></label>
+                    <textarea class="form-control font-monospace @error('codigos') is-invalid @enderror" id="codigos" name="codigos" rows="6" spellcheck="false" autocomplete="off"
+                              placeholder="CE-05001&#10;CE-05002&#10;CE-05003">{{ old('codigos', $codigosActuales ?? '') }}</textarea>
+                    <div class="d-flex justify-content-between flex-wrap small mt-1">
+                        <span class="form-text">Un código por línea (también se aceptan separados por coma). Debe haber uno por cada equipo y no se pueden repetir ni existir ya.</span>
+                        <span id="contadorCodigos" class="fw-semibold"></span>
+                    </div>
+                    @if(!empty($codigosUsados))
+                        <div class="form-text">Ya registrados como equipo (no se pueden quitar): {{ implode(', ', $codigosUsados) }}.</div>
+                    @endif
+                </div>
+
+                <div class="col-md-12">
                     <label for="notas" class="form-label fw-semibold">Notas</label>
                     <textarea class="form-control @error('notas') is-invalid @enderror" id="notas" name="notas" rows="2" maxlength="1000"
                               placeholder="Especificaciones, garantía, condiciones de la compra...">{{ old('notas', $lote->notas ?? '') }}</textarea>
@@ -156,5 +169,18 @@
             total.value = (isNaN(c) || isNaN(p)) ? '' : 'Q ' + (Math.round(c * p * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
         cantidad.addEventListener('input', calcular); precio.addEventListener('input', calcular); calcular();
+
+        // Contador de códigos: cuántos se escribieron contra la cantidad de equipos del lote
+        var codigos = document.getElementById('codigos'), contador = document.getElementById('contadorCodigos');
+        function contar() {
+            var lista = codigos.value.split(/[\r\n,;]+/).map(function (c) { return c.trim().toUpperCase(); }).filter(function (c) { return c !== ''; });
+            var unicos = new Set(lista).size, cant = parseInt(cantidad.value, 10);
+            var texto = lista.length + (isNaN(cant) ? '' : ' de ' + cant) + ' códigos';
+            var bien = !isNaN(cant) && lista.length === cant && unicos === lista.length;
+            if (unicos !== lista.length) texto += ' (hay repetidos)';
+            contador.textContent = texto;
+            contador.className = 'fw-semibold ' + (bien ? 'text-success' : (lista.length ? 'text-danger' : 'text-muted'));
+        }
+        codigos.addEventListener('input', contar); cantidad.addEventListener('input', contar); contar();
     });
 </script>
